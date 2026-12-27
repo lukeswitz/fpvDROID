@@ -66,7 +66,7 @@ class PhoneStateScenariosTest : MenuScenarioSteps() {
     @Test
     fun aStreamTestGetsALineEveryFiveSecondsAsAWatchDoes() {
         saveChannel(5760, 'F')
-        launch(Intent(app, MainActivity::class.java).putExtra("mode", "usbtest"))
+        launch(debugIntent().putExtra("mode", "usbtest"))
         assertEquals("the start's", 1, phoneLines())
         advance(12000)
         assertEquals("no adapter yet: no more", 1, phoneLines())
@@ -92,7 +92,7 @@ class PhoneStateScenariosTest : MenuScenarioSteps() {
 
     @Test
     fun aSoakGetsALineEveryFiveSeconds() {
-        launch(Intent(app, MainActivity::class.java).putExtra("soak", true))
+        launch(debugIntent().putExtra("soak", true))
         try {
             advance(12000)
             assertEquals("the start's", 1, phoneLines())
@@ -108,7 +108,7 @@ class PhoneStateScenariosTest : MenuScenarioSteps() {
             assertEquals(4, phoneLines())
         } finally {
             // (the switch is the process's, not this activity's: off again for the tests that follow)
-            controller.newIntent(Intent(app, MainActivity::class.java).putExtra("soak", false))
+            controller.newIntent(debugIntent().putExtra("soak", false))
         }
     }
 }

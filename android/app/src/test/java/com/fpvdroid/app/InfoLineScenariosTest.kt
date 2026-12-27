@@ -605,12 +605,17 @@ class InfoLineScenariosTest : MenuScenarioSteps() {
         assertFalse(info.capture.isShown)
     }
 
+    private fun tapCapture() {
+        tapOn(info.capture)
+        waitUntil("a recording asked for") { fake.recordingAsked != null }
+    }
+
     /** It captures what the menu's button does: the length set there, taken back as there. */
     @Test
     fun theCaptureButtonDoesWhatTheMenusDoes() {
         withDevOptions { pick(control(R.string.dev_capture_length) as Segmented, 0, DevOptions.LENGTHS_S.size) }
         assertEquals(str(R.string.dev_capture_button), captureSays)
-        tapOn(info.capture)
+        tapCapture()
         advance(300)
         assertEquals(2.0, fake.last("record")!!.args[0])
         assertEquals(str(R.string.cancel), captureSays)
@@ -621,7 +626,7 @@ class InfoLineScenariosTest : MenuScenarioSteps() {
     @Test
     fun theCaptureButtonStopsASeries() {
         withDevOptions { click(control(R.string.dev_capture_again)) }
-        tapOn(info.capture)
+        tapCapture()
         fake.recordingRuns(doneS = 0.5)
         advance(300)
         assertEquals(str(R.string.dev_capture_stop), captureSays)
@@ -652,7 +657,7 @@ class InfoLineScenariosTest : MenuScenarioSteps() {
     @Test
     fun theCaptureButtonSaysSavedForAMoment() {
         withDevOptions()
-        tapOn(info.capture)
+        tapCapture()
         fake.recordingRuns(doneS = 5.0)
         fake.recordingEnds()
         waitUntil("the capture saved") { advance(50); captureSays == str(R.string.info_iq_saved) }
@@ -662,7 +667,7 @@ class InfoLineScenariosTest : MenuScenarioSteps() {
     @Test
     fun theCaptureButtonSaysFailedForAMoment() {
         withDevOptions()
-        tapOn(info.capture)
+        tapCapture()
         fake.recordingFails()
         advance(300)
         assertSaysForAMoment(R.string.info_iq_failed)

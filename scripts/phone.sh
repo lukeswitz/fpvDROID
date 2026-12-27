@@ -39,7 +39,7 @@ case "${1:-}" in
     adb shell rm -f "$APP_LOG" || true
     adb logcat -c || true
     adb shell am force-stop $PKG
-    adb shell am start -n $PKG/.MainActivity --es mode usbtest
+    adb shell am start -n $PKG/.Debug --es mode usbtest
     echo "Running the USB test (~2.5 min). If the phone asks to allow fpvDROID to use the adapter, tap OK"
     echo "(tick 'always' if offered). It decodes meanwhile as a watch does, tuned to R4 (5769 MHz)."
     for i in $(seq 1 40); do

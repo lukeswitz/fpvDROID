@@ -1135,7 +1135,7 @@ class MainActivityScenariosTest : AppHarness() {
     fun usbTestRunsBothRatesThenWatchesTheChannel() {
         saveChannel(5760, 'F')
         plug(adapter(), broadcast = false)
-        launch(android.content.Intent(app, MainActivity::class.java).putExtra("mode", "usbtest"))
+        launch(debugIntent().putExtra("mode", "usbtest"))
         assertEquals(listOf(call("streamTest", 1, 60.0)), fake.calls("streamTest"))
         assertEquals(0, fake.count("watch"))
         advance(500)
@@ -1149,6 +1149,34 @@ class MainActivityScenariosTest : AppHarness() {
         advance(500)
         assertEquals(2, fake.count("streamTest"))
         assertEquals(listOf(call("watch", f2, true)), fake.calls("watch"))
+    }
+
+    @Test
+    fun theDebugSwitchesAreForAdbAlone() {
+        saveChannel(5760, 'F')
+        plug(adapter(), broadcast = false)
+        val switches = android.os.Bundle().apply {
+            putString("mode", "usbtest")
+            putString("env", "WSDR_URB_DEPTH=1")
+            putBoolean("soak", true)
+            putBoolean("testcard", true)
+            putBoolean("vsync", true)
+            putFloat("gain", 5f)
+            putFloat("record", 600f)
+        }
+        launch(android.content.Intent(app, MainActivity::class.java).putExtras(switches))
+        controller.newIntent(android.content.Intent().putExtras(switches))
+        settle()
+        for (name in listOf("streamTest", "setDebugEnv", "testCard", "record")) assertEquals(name, 0, fake.count(name))
+        assertEquals(listOf(call("watch", f2, true)), fake.calls("watch"))
+        assertFalse(savedSettings().vsync)
+        assertTrue(savedSettings().gainAuto)
+        val entry = app.packageManager.getActivityInfo(debugIntent().component!!, 0)
+        assertEquals("android.permission.DUMP", entry.permission)
+        assertEquals(MainActivity::class.java.name, entry.targetActivity)
+        controller.newIntent(debugIntent().putExtra("testcard", true).putExtra("env", "WSDR_URB_DEPTH=1"))
+        assertEquals(1, fake.count("testCard"))
+        assertEquals(1, fake.count("setDebugEnv"))
     }
 
     @Test

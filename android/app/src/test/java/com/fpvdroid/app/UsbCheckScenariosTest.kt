@@ -504,7 +504,7 @@ class UsbCheckScenariosTest : MenuScenarioSteps() {
         reopened(1000) {
             fake.wedged = true
             looper.idleFor(Duration.ofMillis(300))
-            controller.newIntent(android.content.Intent(app, MainActivity::class.java).putExtra("mode", "usbtest"))
+            controller.newIntent(debugIntent().putExtra("mode", "usbtest"))
         }
         assertEquals(listOf(1, 1), rates())
         assertTrue((fake.last("streamTest")!!.args[1] as Double) < 40)
@@ -514,7 +514,7 @@ class UsbCheckScenariosTest : MenuScenarioSteps() {
     @Test
     fun aSoakGoesOnWithTheAppAway() {
         saveChannel(5760, 'F')
-        val soak = android.content.Intent(app, MainActivity::class.java)
+        val soak = debugIntent()
         launch(soak.putExtra("soak", true))
         try {
             plug(adapter())

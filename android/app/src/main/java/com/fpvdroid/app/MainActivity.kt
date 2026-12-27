@@ -39,7 +39,7 @@ import kotlin.math.roundToInt
  * a MENU button for three seconds. Where there is no picture, full size or small, the screen shows colour bars naming
  * the chosen channel (NO SIGNAL before there is one).
  *
- * USB stream test (for the first hardware check):  adb shell am start -n com.fpvdroid.app/.MainActivity --es mode usbtest
+ * USB stream test (for the first hardware check):  adb shell am start -n com.fpvdroid.app/.Debug --es mode usbtest
  */
 class MainActivity : Activity(), MenuView.Listener, UsbLink.Events {
     private val ui = Handler(Looper.getMainLooper())
@@ -167,7 +167,7 @@ class MainActivity : Activity(), MenuView.Listener, UsbLink.Events {
     }
 
     /**
-     * adb shell am start -n com.fpvdroid.app/.MainActivity [--es mode usbtest] [--ef gain 30] [--ef record 3] [--ez testcard true]
+     * adb shell am start -n com.fpvdroid.app/.Debug [--es mode usbtest] [--ef gain 30] [--ef record 3] [--ez testcard true]
      * Picture delay: [--ez vsync true] (the Picture tab's Vsync), [--es refresh field|max|none] (the display rate
      * asked for, in place of what Max screen Hz says: the field rate, the display's fastest, or none),
      * [--ez menu false] (the menu closed, the picture full size, as when flying; true opens it).
@@ -176,7 +176,7 @@ class MainActivity : Activity(), MenuView.Listener, UsbLink.Events {
      * the link holds up, open after open).
      */
     private fun handleIntent(i: Intent?) {
-        i ?: return
+        if (i?.component?.className != DEBUG_ENTRY) return
         if (i.hasExtra("testcard")) engine.testCard(i.getBooleanExtra("testcard", false))
         i.getStringExtra("env")?.split(',')?.forEach { kv ->
             val k = kv.substringBefore('=').trim()
@@ -981,6 +981,7 @@ class MainActivity : Activity(), MenuView.Listener, UsbLink.Events {
     companion object {
         const val HINT_MS = 3000L
         const val BACKGROUND_CLOSE_MS = 30000L
+        const val DEBUG_ENTRY = "com.fpvdroid.app.Debug"
 
         /** The activity whose SurfaceView the native screen is drawing on, by its token (main thread only). */
         private var surfaceOwner: Any? = null
