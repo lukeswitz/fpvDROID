@@ -325,8 +325,8 @@ private:
       if (_begun == &c) end(c);
     }
     if (!pictures) return fail(cut.empty() ? tr(Txt::dvr_no_pictures) : cut);
-    // An encoder that did not come to its end has still written what it had until then, in fragments that can be read
-    // (not a Mac's): that is kept, as on the phone.
+    // An encoder that did not come to its end has still written what it had until then, in fragments that can be read:
+    // that is kept, as on the phone.
     const bool ended = encoder->finish();
     encoder.reset();  // (it may have the file open until now)
     const double holds = file.made_whole();

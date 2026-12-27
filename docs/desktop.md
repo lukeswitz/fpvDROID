@@ -166,7 +166,7 @@ They are made with the graphics card's encoder where there is one that works, el
 program does it. The DVR tab says which encoder is in use.
 
 If fpvDROID crashes while it records, the clip up to then is kept, and after a power cut as much of it as was on the disk
-already. It is among the others once fpvDROID has been started again. On a Mac it is lost.
+already. It is among the others once fpvDROID has been started again.
 
 ## When something goes wrong
 

@@ -1,14 +1,20 @@
 // macOS's encoder: AVFoundation's asset writer, which puts VideoToolbox's H.264 encoder and an MP4 file together.
 // Written with ARC (record/libs.cmake).
 //
-// The writer is given a file of its own in a folder that macOS keeps for this on the same disk, and that file takes the
-// clip's name in one step when it is whole: the writer refuses a path where there is a file already (the recorder has
-// made one), and nothing says that it takes a name that does not end in .mp4 (the recorder's ends in .part).
+// The writer has no file of its own: it hands over the clip in fragments, a second each, and they go into the recorder's
+// file one after another. What is on the disk is then a clip at any moment, whatever ends the app or the encoder, as
+// Windows' (encoder_win.cpp); mp4_made_whole() makes the ordinary MP4 of it.
 #import <AVFoundation/AVFoundation.h>
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <VideoToolbox/VideoToolbox.h>
 
+#include <fcntl.h>
+#include <sys/file.h>
+#include <unistd.h>
+
+#include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <cmath>
@@ -24,6 +30,47 @@
 #error "encoder_mac.mm is written for ARC: -fobjc-arc"
 #endif
 
+@interface FpvdroidFragments : NSObject <AVAssetWriterDelegate>
+- (BOOL)openFile:(const char *)path;
+@property(readonly) int trouble;
+@end
+
+@implementation FpvdroidFragments {
+  int _file;
+  std::atomic<int> _trouble;
+}
+- (instancetype)init {
+  if ((self = [super init])) _file = -1;
+  return self;
+}
+- (void)dealloc {
+  if (_file >= 0) close(_file);
+}
+- (BOOL)openFile:(const char *)path {
+  _file = open(path, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
+  if (_file < 0 || (flock(_file, LOCK_EX | LOCK_NB) != 0 && errno == EWOULDBLOCK)) return NO;
+  return ftruncate(_file, 0) == 0;
+}
+- (int)trouble {
+  return _trouble.load();
+}
+- (void)assetWriter:(AVAssetWriter *)writer
+    didOutputSegmentData:(NSData *)data
+             segmentType:(AVAssetSegmentType)type {
+  if (_file < 0 || _trouble.load()) return;
+  const auto *at = static_cast<const uint8_t *>(data.bytes);
+  for (size_t left = data.length; left > 0;) {
+    const ssize_t did = write(_file, at, left);
+    if (did < 0 && errno == EINTR) continue;
+    if (did <= 0) {
+      _trouble.store(did < 0 ? errno : EIO);
+      return;
+    }
+    at += did, left -= static_cast<size_t>(did);
+  }
+}
+@end
+
 namespace kp::desk {
 namespace {
 
@@ -38,17 +85,17 @@ public:
   explicit AvEncoder(bool hardware) : _hardware(hardware) {}
   ~AvEncoder() override {
     @autoreleasepool {
-      // (cancelWriting deletes what was written; one whose end was asked for is left to come to it)
+      // (one whose end was asked for is left to come to it)
       if (_writer.status == AVAssetWriterStatusWriting && !_ending) [_writer cancelWriting];
-      if (_folder) [[NSFileManager defaultManager] removeItemAtURL:_folder error:nil];
     }
   }
 
   bool open(const ClipFormat &f, const std::string &path) override {
     @autoreleasepool {
       _format = f;
-      _path = path;
-      return make_folder() && guarded([&] { return begin(); });
+      _fragments = [[FpvdroidFragments alloc] init];
+      if (!path.empty() && ![_fragments openFile:path.c_str()]) return no("the clip's file", @(std::strerror(errno)));
+      return guarded([&] { return begin(); });
     }
   }
 
@@ -88,27 +135,13 @@ private:
     }
   }
 
-  // A folder for the file: one that macOS makes on the clip's own disk, so that the file can be renamed into its place;
-  // for a trial, one among the temporary files.
-  bool make_folder() {
-    NSFileManager *files = [NSFileManager defaultManager];
-    NSError *error = nil;
-    NSString *near = _path.empty() ? NSTemporaryDirectory() : [NSString stringWithUTF8String:_path.c_str()];
-    if (near)
-      _folder = [files URLForDirectory:NSItemReplacementDirectory
-                              inDomain:NSUserDomainMask
-                     appropriateForURL:[NSURL fileURLWithPath:near isDirectory:_path.empty()]
-                                create:YES
-                                 error:&error];
-    if (!_folder) return no("a folder for the file", error.localizedDescription);
-    _file = [_folder URLByAppendingPathComponent:@"clip.mp4" isDirectory:NO];
-    return true;
-  }
-
   bool begin() {
-    NSError *error = nil;
-    _writer = [[AVAssetWriter alloc] initWithURL:_file fileType:AVFileTypeMPEG4 error:&error];
-    if (!_writer) return no("the MP4 writer", error.localizedDescription);
+    _writer = [[AVAssetWriter alloc] initWithContentType:UTTypeMPEG4Movie];
+    if (!_writer) return no("the MP4 writer", nil);
+    _writer.outputFileTypeProfile = AVFileTypeProfileMPEG4AppleHLS;
+    _writer.preferredOutputSegmentInterval = CMTimeMakeWithSeconds(kKeyFrameSeconds, NSEC_PER_SEC);
+    _writer.initialSegmentStartTime = kCMTimeZero;
+    _writer.delegate = _fragments;
     const double hz = _format.rate.hz();
     NSDictionary *compression = @{
       AVVideoAverageBitRateKey : @(_format.bitrate_bps),
@@ -177,21 +210,25 @@ private:
 
   bool end() {
     if (_writer.status != AVAssetWriterStatusWriting) return failed("the encoder", _writer.error.localizedDescription);
+    FpvdroidFragments *const fragments = _fragments;
     [_input markAsFinished];
     [_writer endSessionAtSourceTime:time_of(_last + 1)];  // (the last picture stands for its place, as the others do)
     _ending = true;
     dispatch_semaphore_t done = dispatch_semaphore_create(0);
     [_writer finishWritingWithCompletionHandler:^{
+      (void)fragments;
       dispatch_semaphore_signal(done);
     }];
     if (dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, kFinishSeconds * NSEC_PER_SEC)) != 0)
       return failed("the end of the file did not come", nil);
     if (_writer.status != AVAssetWriterStatusCompleted)
       return failed("the end of the file", _writer.error.localizedDescription);
-    // (rename: in the place of the empty file the recorder has made)
-    if (!_path.empty() && std::rename(_file.fileSystemRepresentation, _path.c_str()) != 0)
-      return failed("the file's place", @(std::strerror(errno)));
-    return true;
+    return written();
+  }
+
+  bool written() {
+    const int trouble = _fragments.trouble;
+    return trouble == 0 || failed("the clip's file", @(std::strerror(trouble)));
   }
 
   // Waits while the encoder has all it can take; false when it stands still.
@@ -199,6 +236,7 @@ private:
     for (const auto since = Clock::now();; std::this_thread::sleep_for(std::chrono::milliseconds(2))) {
       if (_writer.status != AVAssetWriterStatusWriting)
         return failed("the encoder", _writer.error.localizedDescription);
+      if (!written()) return false;
       if (_input.readyForMoreMediaData) return true;
       if (Clock::now() - since > std::chrono::duration<double>(kEncoderStuckSeconds))
         return failed("the encoder stands still", nil);
@@ -242,8 +280,7 @@ private:
   bool _failed = false;
   bool _ending = false;  // finish() has asked for the end of the file
   ClipFormat _format;
-  std::string _path;  // "": a trial
-  NSURL *_folder = nil, *_file = nil;
+  FpvdroidFragments *_fragments = nil;
   AVAssetWriter *_writer = nil;
   AVAssetWriterInput *_input = nil;
   AVAssetWriterInputPixelBufferAdaptor *_adaptor = nil;
