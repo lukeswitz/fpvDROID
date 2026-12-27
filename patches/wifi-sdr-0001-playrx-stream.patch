@@ -918,7 +918,7 @@ index 75c6874..35abc38 100644
  
  } // namespace wsdr
 diff --git a/src/stream88xx.cpp b/src/stream88xx.cpp
-index 79b4e8a..0e653ed 100644
+index 79b4e8a..245e692 100644
 --- a/src/stream88xx.cpp
 +++ b/src/stream88xx.cpp
 @@ -2,10 +2,10 @@
@@ -969,7 +969,7 @@ index 79b4e8a..0e653ed 100644
  
  size_t chunk_off(int k) { return Stream8822b::kPrefix + static_cast<size_t>(k) * Stream8822b::kChunk; }
  
-@@ -102,26 +128,536 @@ bool c2h_pending(Reg &r) {
+@@ -102,26 +128,540 @@ bool c2h_pending(Reg &r) {
    }
  }
  
@@ -1394,6 +1394,10 @@ index 79b4e8a..0e653ed 100644
 +        cut(_mend.data());
 +      }
 +      place(_mend.data() + k);
++      if (_part > 3) {
++        drop("a packet without a number after part 3");
++        return false;
++      }
 +      std::memcpy(_bank.data() + chunk_off(_part), _mend.data() + k + 24, Stream8822b::kChunk);
 +      _part++;
 +      return false;
@@ -1522,7 +1526,7 @@ index 79b4e8a..0e653ed 100644
  StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const BankInfo &)> &on_bank,
                               const std::atomic<bool> *stop) {
    StreamStats st;
-@@ -135,7 +671,9 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
+@@ -135,7 +675,9 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
    LaRingCfg la_cfg = _c.la;
    la_cfg.filter_rx = false; // rx->apply(true) sets the same MAC RX path just before each configure()
    Cpu8822b cpu(r);
@@ -1533,7 +1537,7 @@ index 79b4e8a..0e653ed 100644
    const uint32_t period5 = 512u << (_c.la.rate_sel + _c.clk_shift);
    const int32_t guard5 = _c.guard_us * 5;
    // StreamCfg::skip_late_us in fifths (never in gapped mode, where every round starts afresh)
-@@ -147,9 +685,6 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
+@@ -147,9 +689,6 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
    uint8_t data_desc[24], trl_desc[24];
    desc(data_desc, kChunk);
    desc(trl_desc, kTrailerPayload);
@@ -1543,7 +1547,7 @@ index 79b4e8a..0e653ed 100644
    const auto t0 = clk::now();
    Marks *mk = _c.marks;
    const auto mark = [&](Marks::tp Marks::*m) {
-@@ -343,284 +878,66 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
+@@ -343,284 +882,66 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
      la.snapshot(); // before cpu.load(): its SRAM writes move the debug window (0x0106 / 0x0140)
      start();
  
@@ -1879,7 +1883,7 @@ index 79b4e8a..0e653ed 100644
          break;
      }
    } catch (const std::exception &e) {
-@@ -628,6 +945,10 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
+@@ -628,6 +949,10 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
    }
    st.wall_s = std::chrono::duration<double>(clk::now() - t0).count();
    mark(&Marks::stopping);
@@ -1890,7 +1894,7 @@ index 79b4e8a..0e653ed 100644
    try {
      cpu.halt();
    } catch (...) {
-@@ -635,6 +956,14 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
+@@ -635,6 +960,14 @@ StreamStats Stream8822b::run(const std::function<bool(const uint8_t *, const Ban
    mark(&Marks::halted);
    rd.stop();
    mark(&Marks::cancelled);
