@@ -1,4 +1,4 @@
-// macOS's encoder: AVFoundation's asset writer, which puts VideoToolbox's H.264 encoder and an MP4 file together.
+// macOS's encoder: AVFoundation's asset writer, which puts VideoToolbox's encoder and an MP4 file together.
 // Written with ARC (record/libs.cmake).
 //
 // The writer has no file of its own: it hands over the clip in fragments, a second each, and they go into the recorder's
@@ -82,7 +82,8 @@ NSString *name_of(CFStringRef key) { return (__bridge NSString *)key; }
 
 class AvEncoder final : public Encoder {
 public:
-  explicit AvEncoder(bool hardware) : _hardware(hardware) {}
+  explicit AvEncoder(EncoderKind kind)
+      : _hardware(kind != EncoderKind::Processor), _codec(codec_of(kind)) {}
   ~AvEncoder() override {
     @autoreleasepool {
       // (one whose end was asked for is left to come to it)
@@ -115,10 +116,11 @@ public:
 
   std::string name() const override {
 #if defined(__arm64__)
-    return _hardware ? "H.264, Apple" : "H.264, software";
+    const char *chip = "Apple";
 #else
-    return _hardware ? "H.264, hardware" : "H.264, software";  // (Intel's, or that of Apple's T2)
+    const char *chip = "hardware";  // (Intel's, or that of Apple's T2)
 #endif
+    return std::string(name_of(_codec)) + ", " + (_hardware ? chip : "software");
   }
 
 private:
@@ -145,7 +147,8 @@ private:
     const double hz = _format.rate.hz();
     NSDictionary *compression = @{
       AVVideoAverageBitRateKey : @(_format.bitrate_bps),
-      AVVideoProfileLevelKey : AVVideoProfileLevelH264HighAutoLevel,
+      AVVideoProfileLevelKey : _codec == Codec::H265 ? name_of(kVTProfileLevel_HEVC_Main_AutoLevel)
+                                                     : AVVideoProfileLevelH264HighAutoLevel,
       AVVideoAllowFrameReorderingKey : @NO,
       AVVideoMaxKeyFrameIntervalKey : @(std::lround(hz * kKeyFrameSeconds)),
       AVVideoMaxKeyFrameIntervalDurationKey : @(kKeyFrameSeconds),
@@ -166,7 +169,7 @@ private:
         _hardware ? @{name_of(kVTVideoEncoderSpecification_RequireHardwareAcceleratedVideoEncoder) : @YES}
                   : @{name_of(kVTVideoEncoderSpecification_EnableHardwareAcceleratedVideoEncoder) : @NO};
     NSDictionary *settings = @{
-      AVVideoCodecKey : AVVideoCodecTypeH264,
+      AVVideoCodecKey : _codec == Codec::H265 ? AVVideoCodecTypeHEVC : AVVideoCodecTypeH264,
       AVVideoWidthKey : @(_format.width),
       AVVideoHeightKey : @(_format.height),
       AVVideoPixelAspectRatioKey : square,
@@ -268,7 +271,8 @@ private:
 
   bool no(const char *what, NSString *why) const {
     const char *said = why.UTF8String;
-    KP_LOGW("DVR: AVFoundation, %s%s: %s", _hardware ? "hardware, " : "", what, said ? said : "no reason given");
+    KP_LOGW("DVR: AVFoundation, %s%s, %s: %s", name_of(_codec), _hardware ? "" : " software", what,
+            said ? said : "no reason given");
     return false;
   }
   bool failed(const char *what, NSString *why) {
@@ -277,6 +281,7 @@ private:
   }
 
   const bool _hardware;
+  const Codec _codec;
   bool _failed = false;
   bool _ending = false;  // finish() has asked for the end of the file
   ClipFormat _format;
@@ -289,6 +294,6 @@ private:
 
 }  // namespace
 
-std::unique_ptr<Encoder> make_encoder(bool hardware) { return std::make_unique<AvEncoder>(hardware); }
+std::unique_ptr<Encoder> make_encoder(EncoderKind kind) { return std::make_unique<AvEncoder>(kind); }
 
 }  // namespace kp::desk
