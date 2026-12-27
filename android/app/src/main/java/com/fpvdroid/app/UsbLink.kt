@@ -16,6 +16,7 @@ import android.os.Looper
 import android.os.SystemClock
 import com.fpvdroid.app.RadioStatus.Stopped
 import org.xmlpull.v1.XmlPullParser
+import java.util.UUID
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
@@ -78,7 +79,6 @@ class UsbLink(context: Context, private val engine: Engine, private val events: 
     private val ui = Handler(Looper.getMainLooper())
     private val usb = ctx.getSystemService(Context.USB_SERVICE) as UsbManager
     private val adapters = usbFilterIds(ctx.resources)   // the ids ours() takes
-    private val permAction = "com.fpvdroid.app.USB_PERMISSION"
     private var conn: UsbDeviceConnection? = null
     var started = false
         private set
@@ -534,6 +534,8 @@ class UsbLink(context: Context, private val engine: Engine, private val events: 
     }
 
     companion object {
+        private val permAction = "com.fpvdroid.app.USB_PERMISSION." + UUID.randomUUID()
+
         /**
          * One worker for the process, as the native radio is one for the process: every open and close runs in
          * the order it was asked for, whichever activity instance asked.
