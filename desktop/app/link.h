@@ -86,6 +86,7 @@ public:
 
   const LinkStatus &status() const { return _status; }
   bool running() const { return _status.state == LinkState::Running; }
+  bool c5() const { return _hand && _hand->c5(); }
   std::vector<AdapterChoice> choices() const;  // those on the bus, for the picker
   // There is something to give back: an adapter the app can open, or what the set-up left on the computer, which holds
   // for the next one that is plugged in.

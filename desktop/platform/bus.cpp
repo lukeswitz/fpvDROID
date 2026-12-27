@@ -66,7 +66,8 @@ private:
 
   static int LIBUSB_CALL event(libusb_context *, libusb_device *d, libusb_hotplug_event, void *self) {
     libusb_device_descriptor dd{};
-    if (libusb_get_device_descriptor(d, &dd) == 0 && known_adapter(dd.idVendor, dd.idProduct))
+    if (libusb_get_device_descriptor(d, &dd) == 0 &&
+        (known_adapter(dd.idVendor, dd.idProduct) || serial_receiver(dd.idVendor, dd.idProduct)))
       static_cast<Watch *>(self)->_seen = true;  // (libusb may not be asked anything from in here)
     return 0;
   }
@@ -112,13 +113,17 @@ std::vector<Adapter> list_adapters() {
   const ssize_t n = libusb_get_device_list(ctx, &list);
   for (ssize_t i = 0; i < n; i++) {
     libusb_device_descriptor dd{};
-    if (libusb_get_device_descriptor(list[i], &dd) != 0 || !known_adapter(dd.idVendor, dd.idProduct)) continue;
+    if (libusb_get_device_descriptor(list[i], &dd) != 0) continue;
+    const bool serial = serial_receiver(dd.idVendor, dd.idProduct);
+    if (!serial && !known_adapter(dd.idVendor, dd.idProduct)) continue;
     Adapter a;
     a.bus = libusb_get_bus_number(list[i]);
     a.port = port_path(list[i]);
     a.vid = dd.idVendor;
     a.pid = dd.idProduct;
     a.speed = libusb_get_device_speed(list[i]);
+    if (serial) a.serial = serial_path(a);
+    if (serial && !a.c5()) continue;
     out.push_back(std::move(a));
   }
   if (n >= 0) libusb_free_device_list(list, 1);

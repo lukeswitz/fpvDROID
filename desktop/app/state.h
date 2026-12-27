@@ -141,6 +141,7 @@ enum class SetupNeeded {
 struct AdapterChoice {
   std::string key;    // what the settings keep it by
   std::string title;  // "RTL8812BU, port 1.4"
+  bool c5 = false;
   bool operator==(const AdapterChoice &) const = default;
 };
 
@@ -172,6 +173,7 @@ struct AppState {
   SetupNeeded setup = SetupNeeded::None;
   bool setting_up = false;
   std::vector<AdapterChoice> adapters;
+  bool c5 = false;
   bool can_give_back = false;        // the set-up can be undone, with an adapter plugged in or without
   std::vector<std::string> notices;  // to be shown for a few seconds, each once: "Saved ...", "The oldest clip was deleted"
   uint64_t notice_seq = 0;           // the number of the last of them: a reader shows those it has not seen

@@ -1,7 +1,7 @@
 #pragma once
 #include <cstdint>
 
-#include "wire.h"
+#include "shared/wire.h"
 
 namespace c5 {
 

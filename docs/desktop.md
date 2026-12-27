@@ -8,6 +8,7 @@ has been tested so far, which is little: [What has been tested](#what-has-been-t
 - [Windows](#windows)
 - [Linux](#linux)
 - [macOS](#macos)
+- [ESP32-C5](#esp32-c5)
 - [Watching](#watching)
 - [Full screen and latency](#full-screen-and-latency)
 - [Recording](#recording)
@@ -19,7 +20,8 @@ has been tested so far, which is little: [What has been tested](#what-has-been-t
 
 ## What you need
 
-- An adapter the [readme](../README.md#what-you-need) names, with the RTL8812BU chip.
+- An adapter the [readme](../README.md#what-you-need) names, with the RTL8812BU chip. On a Mac an [ESP32-C5](#esp32-c5) board
+  will do instead, for a smaller picture in black and white.
 - A USB 3 port, best one on the computer itself, with no hub. The adapter sends up to 320 MB a second, so give it a port
   whose neighbours are not busy. On USB 2 there is analog in black and white, and no HDZero.
 - Windows 10 or 11 (64-bit, Intel or AMD), a Linux with glibc 2.38 or newer (Ubuntu 24.04, Debian 13, Fedora 39, or later),
@@ -108,6 +110,33 @@ Recording needs the `ffmpeg` program. The .deb brings it along; elsewhere instal
    Privacy & Security** and press **Open Anyway**.
 
 The adapter needs no driver and no set-up.
+
+## ESP32-C5
+
+On a Mac, fpvDROID can also receive with an ESP32-C5 board. Its USB port is too slow for the raw signal, so the chip decodes
+the video itself and sends the picture.
+
+| | ESP32-C5 | RTL8812BU |
+|---|---|---|
+| Video | Analog (NTSC, PAL) | Analog, HDZero |
+| Picture | 240 x 180, black and white | 720 x 484 or 720 x 576, colour |
+| Channels | 5180 to 5885 MHz | All |
+| Spectrum tab, USB check, IQ capture | No | Yes |
+
+The board needs fpvDROID's firmware first. It replaces what is on the board. With [PlatformIO](https://platformio.org) and the
+board plugged in:
+
+```sh
+pio run -d esp32c5 -t upload
+```
+
+It is set up for a Seeed Studio XIAO ESP32C5, and uses the pins 0, 1, 3, 4, 5, 7, 10 and 23: leave those free.
+
+Then choose the board in fpvDROID under **Signal → Adapter**. fpvDROID opens no ESP32 that was not chosen there, as it may be
+a board with another program on it.
+
+The Signal tab says how it does. The gain is in the chip's own steps, of about 1 dB each. A hiccup is a moment, under 1 ms, in
+which the chip was busy with something else: a few lines of the picture stay as they were.
 
 ## Watching
 
@@ -276,6 +305,8 @@ Each folder in it is a library:
 - `platform/`: what each system does its own way: folders, the log, thread priorities, the adapters on the bus and their
   set-up, which program has the adapter and which the most of the processor. `driver/` is `fpvdroid_driver.exe`, the only part
   that ever has an administrator's rights; `linux/` has the script that does the same there.
+- `c5/`: an ESP32-C5 as the receiver: its serial port, its messages, and the picture made of its rows. What runs on the chip is
+  in `esp32c5/`: `src/shared/wire.h` has the messages, and `pio run -d esp32c5 -e bench` a build that measures the chip's load.
 - `shell/`: the window, and the radio as the rules see it.
 
 The words are Android's `strings.xml`, with `desktop/res/strings.xml` over it for what a computer says otherwise. The main
@@ -365,5 +396,7 @@ As of December 2026:
   the tests that open no window, and clips whose app was killed while it recorded, which kept all but the last second.
   **Not** tested: the app on a Mac with an Intel chip, the downloaded .dmg and its **Open Anyway**, an older macOS, a second
   monitor, a weak HDZero signal, hours of it, a link that loses data, another program that has the adapter.
+- **ESP32-C5**, a XIAO ESP32C5 on a Mac: it captures at 40 MS/s with nothing lost, and scans 43 channels in 3.5 seconds. The
+  decoder takes 71% of the chip's time with a made-up signal. **Not** tested: a transmitter.
 
 Reports are welcome, good ones too.

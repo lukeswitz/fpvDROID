@@ -22,6 +22,8 @@ struct Adapter {
   int speed = 0;     // libusb's: 3 high speed (USB 2), 4 and more SuperSpeed (USB 3)
   enum class Access { Ok, WrongDriver, Denied, Busy } access = Access::Ok;
   std::string driver;  // the driver bound to it, where the system says ("rtwlanu", "rtw88_8822bu"; "": not known)
+  std::string serial = {};
+  bool c5() const { return !serial.empty(); }
   std::string key() const { return std::to_string(bus) + ":" + port; }
   bool operator==(const Adapter &) const = default;
 };

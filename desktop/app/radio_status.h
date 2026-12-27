@@ -56,6 +56,12 @@ struct RadioStatus {
     int usb_core = -1;        // the core that serves the USB's interrupts (-1: not found)
     std::string json;         // all of it, for the log and the report
   };
+  struct C5 {
+    int gain = 0, load = 0;
+    double level = 0, sync_db = 0;
+    int64_t late = 0, rows_left_out = 0;
+    bool no_hdzero = false, out_of_reach = false;
+  };
   // A signal a scan has seen, and how many whole seconds ago it last saw it.
   struct Pilot {
     Found found;
@@ -102,6 +108,8 @@ struct RadioStatus {
   std::vector<Pilot> pilots;  // what the one under way, or the last one, has seen
 
   std::optional<Test> test;
+
+  std::optional<C5> c5;
 };
 
 // How old the picture is on screen, over the last second or so: from the adapter taking a line to that line on the

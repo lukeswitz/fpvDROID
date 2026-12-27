@@ -41,12 +41,13 @@ float words_room(const ui::Page &p, float control);
 // from under the pointer.
 template <class E>
 bool choice(ui::Page &p, Context &c, Txt title, const std::string &detail, float width,
-            const std::vector<std::string> &labels, E Settings::*what, const std::vector<std::string> &others = {}) {
+            const std::vector<std::string> &labels, E Settings::*what, bool enabled = true,
+            const std::vector<std::string> &others = {}) {
   int now = static_cast<int>(c.s.*what);
   float high = 0;
   for (const std::string &o : others)
     high = std::max(high, ui::wrapped_height(o, ui::kDetail, words_room(p, ui::dp(width))));
-  if (!p.choice(tr(title), detail, width, labels, &now, true, high)) return false;
+  if (!p.choice(tr(title), detail, width, labels, &now, enabled, high)) return false;
   c.set([&](Settings &s) { s.*what = static_cast<E>(now); });
   return true;
 }

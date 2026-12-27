@@ -149,6 +149,11 @@ void SessionCore::watch(bool fresh) {
 // The Spectrum tab's sweep, over the span of the channels it shows.
 void SessionCore::start_sweep() {
   if (!radio_free()) return;
+  if (_link.c5()) {
+    _sweep_on = false;
+    say(tr(Txt::c5_no_spectrum));
+    return;
+  }
   const Span span = plan_of(_settings.get()).span;
   _engine.sweep(span.lo * 1e6, span.hi * 1e6);
   _mode = Mode::Sweep;
@@ -262,6 +267,7 @@ void SessionCore::count_clips() {
 void SessionCore::open_clips_folder() { _dvr.open_folder(); }
 
 void SessionCore::capture(double seconds, bool again) {
+  if (_link.c5()) return say(tr(Txt::c5_not_this));
   if (_dev && !testing()) _dev->start_capture(seconds, again);
 }
 void SessionCore::stop_capture() {
@@ -273,6 +279,7 @@ void SessionCore::save_logs() {
 
 void SessionCore::usb_check() {
   if (!_check) return;
+  if (_link.c5()) return say(tr(Txt::c5_not_this));
   if (_check->running()) _check->stop();
   else if (!_dev->state().capturing()) _check->start();
 }
@@ -324,6 +331,7 @@ void SessionCore::look() {
   a.dev = _dev->state();
   a.usb_check = _check->state();
   a.adapters = _link.choices();
+  a.c5 = _link.c5();
   a.can_give_back = _link.can_give_back();
   a.notices = _notices;
   a.notice_seq = _notice_seq;
@@ -461,7 +469,10 @@ void SessionCore::ask_who_is_busy(bool behind, double load) {
 void SessionCore::words_of_watch(AppState &a, const RadioStatus &st, const std::string &channel, bool behind) {
   a.headline = channel;
   a.tone = Tone::Busy;
-  if (!st.undecoded_mode.empty()) {
+  if (st.c5 && (st.c5->no_hdzero || st.c5->out_of_reach)) {
+    a.tone = Tone::Warn;
+    a.detail = tr(st.c5->no_hdzero ? Txt::c5_no_hdzero : Txt::c5_out_of_reach);
+  } else if (!st.undecoded_mode.empty()) {
     // the VTX says it is in a mode the decoder does not take: no picture will come, whatever else is so
     a.tone = Tone::Warn;
     a.detail = tr(Txt::undecoded_mode_advice, {st.undecoded_mode});

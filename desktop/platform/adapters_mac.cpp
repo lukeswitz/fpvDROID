@@ -2,6 +2,7 @@
 
 #include <CoreFoundation/CoreFoundation.h>
 #include <IOKit/IOKitLib.h>
+#include <IOKit/serial/IOSerialKeys.h>
 #include <unistd.h>
 
 #include <charconv>
@@ -61,6 +62,22 @@ unsigned long owner_pid(const std::string &owner) {
 }
 
 void find_access(std::vector<Adapter> &) {}
+
+std::string serial_path(const Adapter &a) {
+  const uint32_t location = location_of(a.bus, a.port);
+  const io_service_t device = location ? device_at(location) : IO_OBJECT_NULL;
+  if (!device) return {};
+  const CFTypeRef path = IORegistryEntrySearchCFProperty(device, kIOServicePlane, CFSTR(kIOCalloutDeviceKey),
+                                                         kCFAllocatorDefault, kIORegistryIterateRecursively);
+  IOObjectRelease(device);
+  if (!path) return {};
+  char s[256] = "";
+  if (CFGetTypeID(path) != CFStringGetTypeID() ||
+      !CFStringGetCString(static_cast<CFStringRef>(path), s, sizeof s, kCFStringEncodingUTF8))
+    s[0] = 0;
+  CFRelease(path);
+  return s;
+}
 
 std::string who_has(const Adapter &a) {
   const uint32_t location = location_of(a.bus, a.port);

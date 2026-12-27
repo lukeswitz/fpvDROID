@@ -96,7 +96,9 @@ void bus() {
   for (const Adapter &a : all) {
     std::printf("  adapter %04x:%04x at %s, speed %d, driver \"%s\", access %d\n", a.vid, a.pid, a.key().c_str(),
                 a.speed, a.driver.c_str(), static_cast<int>(a.access));
-    CHECK(known_adapter(a.vid, a.pid) && a.bus > 0 && !a.port.empty() && a.speed >= LIBUSB_SPEED_HIGH);
+    CHECK(a.bus > 0 && !a.port.empty() &&
+          (a.c5() ? serial_receiver(a.vid, a.pid) && a.serial.starts_with("/dev/")
+                  : known_adapter(a.vid, a.pid) && a.speed >= LIBUSB_SPEED_HIGH));
     keys.insert(a.key());
   }
   SAME(keys.size(), all.size());

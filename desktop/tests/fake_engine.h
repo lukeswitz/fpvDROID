@@ -131,6 +131,7 @@ public:
   double dsp_load = 0.3, demod_load = 0;
   std::vector<Pilot> pilots;           // all it has ever seen (the real one lists its last scan's: this is the harder case)
   std::optional<RadioStatus::Test> test;
+  std::optional<RadioStatus::C5> c5;
   PictureDelay delay;
   std::vector<Carrier> carriers;
   Recording::Progress recorded;
@@ -352,6 +353,7 @@ public:
     st.watch_hz = watch_hz, st.watch_msps = watching ? msps : 0;
     st.hdzero = watch_hdz, st.fallback = msps == 20;
     st.gain_db = 30;
+    st.c5 = c5;
     if (watching && locked) st.snr_db = 27;
     if (mode == "scan") st.scan_step = 3, st.scan_steps = 29;
     st.video.locked = picture, st.video.lock = picture ? 0.95 : 0;

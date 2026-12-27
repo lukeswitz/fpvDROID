@@ -2363,6 +2363,105 @@ void another_chosen_while_one_is_switching_is_opened() {
   b.pass(3000);
   SAME(b.engine.count("open"), 1);
 }
+// ---------------------------------------------------------------------------------------- an ESP32-C5 as the receiver
+Adapter esp32(const char *port = "2") {
+  return {.bus = 1, .port = port, .vid = 0x303a, .pid = 0x1001, .speed = 2, .serial = "/dev/a-serial-port"};
+}
+
+void choose(Bench &b, const std::string &key) {
+  b.settings.update([&](Settings &s) { s.adapter = key; });
+  b.act([](SessionCore &c) { c.pick_adapter(); });
+}
+
+void an_esp32_is_left_alone_until_it_is_chosen() {
+  Bench b;
+  b.channel(5760, 'F');
+  b.system.bus = {esp32()};
+  b.start();
+  b.pass(20'000);
+  SAME(b.engine.count("open"), 0);
+  SAME(b.engine.count("switch"), 0);
+  SAME(b.link(), LinkState::NoAdapter);
+  SAME(b.state().detail, tr(Txt::status_c5_not_chosen));
+  SAME(b.state().adapters.size(), size_t{1});
+  CHECK(b.state().adapters.front().c5);
+  SAME(b.state().adapters.front().title, "ESP32-C5, port 2");
+  CHECK(!b.state().c5);
+  choose(b, "1:2");
+  SAME(b.link(), LinkState::Running);
+  CHECK(b.state().c5);
+  SAME(b.engine.named("watch"), times(1, kF2));
+  b.unplug(esp32());
+  SAME(b.link(), LinkState::NoAdapter);
+  b.plug(esp32());
+  b.pass(300);
+  SAME(b.link(), LinkState::Running);
+}
+
+void an_esp32_without_the_firmware_is_told_of() {
+  Bench b;
+  b.channel(5760, 'F');
+  b.settings.update([](Settings &s) { s.adapter = "1:2"; });
+  b.system.bus = {esp32()};
+  b.engine.open_results = {"no answer"};
+  b.start();
+  SAME(b.link(), LinkState::Waiting);
+  SAME(b.message(), tr(Txt::c5_no_start));
+}
+
+void beside_an_adapter_an_esp32_is_taken_only_when_chosen() {
+  Bench b;
+  b.channel(5760, 'F');
+  b.system.bus = {esp32(), at_usb3()};
+  b.start();
+  SAME(b.link(), LinkState::Running);
+  CHECK(!b.state().c5);
+  b.unplug(at_usb3());
+  b.pass(20'000);
+  SAME(b.link(), LinkState::NoAdapter);
+  SAME(b.engine.count("open"), 1);
+  b.plug(at_usb3());
+  b.pass(300);
+  SAME(b.link(), LinkState::Running);
+  CHECK(!b.state().c5);
+  choose(b, "1:2");
+  SAME(b.link(), LinkState::Running);
+  CHECK(b.state().c5);
+  choose(b, at_usb3().key());
+  SAME(b.link(), LinkState::Running);
+  CHECK(!b.state().c5);
+}
+
+void what_an_esp32_c5_cannot_do_is_said() {
+  Bench b;
+  b.channel(5760, 'F');
+  b.settings.update([](Settings &s) { s.adapter = "1:2"; });
+  b.system.bus = {esp32()};
+  b.engine.c5.emplace();
+  b.start();
+  b.pass(300);
+  CHECK(b.state().c5);
+  CHECK(b.state().stats.find(tr(Txt::c5_stats)) != std::string::npos);
+  const auto said = [&](auto &&act, Txt words) {
+    const uint64_t before = b.state().notice_seq;
+    b.act(act);
+    SAME(b.state().notice_seq, before + 1);
+    if (!b.state().notices.empty()) SAME(b.state().notices.back(), tr(words));
+  };
+  said([](SessionCore &c) { c.usb_check(); }, Txt::c5_not_this);
+  said([](SessionCore &c) { c.capture(2, false); }, Txt::c5_not_this);
+  said([](SessionCore &c) { c.sweep(true); }, Txt::c5_no_spectrum);
+  SAME(b.engine.count("sweep"), 0);
+  CHECK(!b.state().sweeping);
+  b.engine.c5->no_hdzero = true;
+  b.pass(300);
+  SAME(b.state().detail, tr(Txt::c5_no_hdzero));
+  SAME(b.state().tone, Tone::Warn);
+  b.engine.c5 = RadioStatus::C5{};
+  b.engine.c5->out_of_reach = true;
+  b.pass(300);
+  SAME(b.state().detail, tr(Txt::c5_out_of_reach));
+}
 }  // namespace
 
 int main() {
@@ -2479,5 +2578,9 @@ int main() {
   the_adapter_seen_to_leave_before_the_switch_call_returns_is_waited_for("1:4");
   a_switch_call_that_returns_after_the_adapter_was_given_back_changes_nothing();
   one_that_cannot_be_opened_does_not_keep_out_one_that_can();
+  an_esp32_is_left_alone_until_it_is_chosen();
+  an_esp32_without_the_firmware_is_told_of();
+  beside_an_adapter_an_esp32_is_taken_only_when_chosen();
+  what_an_esp32_c5_cannot_do_is_said();
   return done("link_tests");
 }

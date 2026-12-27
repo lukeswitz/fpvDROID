@@ -29,7 +29,7 @@ public:
   int sync_snr_q4() const;
 
 private:
-  static constexpr int kLocked = 24, kLost = -40, kBest = 64;
+  static constexpr int kLocked = 24, kLost = -40, kBest = 64, kFieldLate = 6;
 
   int sum(uint32_t at, int n);
   int mean(uint32_t at, int n) { return sum(at, n) * 16 / n; }
@@ -40,6 +40,8 @@ private:
   void draw(uint32_t edge, int row);
   void lose();
   void next_line();
+  void next_field(int first_row);
+  bool pal_by(int lines) const;
 
   int8_t _phase[256];
   const uint8_t *_ring = nullptr;
@@ -53,7 +55,7 @@ private:
   uint8_t _pixels[kMostWidth];
   int32_t _along[1200];
 
-  bool _have = false, _pal = false, _draws = false, _broad = false;
+  bool _have = false, _pal = false, _draws = false, _broad = false, _odd = false;
   int8_t _sign = 1;
   int _good = 0;
   uint32_t _edge = 0;

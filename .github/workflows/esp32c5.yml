@@ -1,0 +1,27 @@
+name: esp32c5
+
+on:
+  push:
+    branches: [main]
+    paths: ['esp32c5/**', '.github/workflows/esp32c5.yml']
+  pull_request:
+    paths: ['esp32c5/**', '.github/workflows/esp32c5.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: PlatformIO
+        run: pipx install platformio==6.2.1
+      - name: Build
+        run: pio run -d esp32c5 -e receiver -e bench
+      - uses: actions/upload-artifact@v4
+        with:
+          name: esp32c5-receiver
+          path: esp32c5/.pio/build/receiver/firmware.factory.bin
+          if-no-files-found: error

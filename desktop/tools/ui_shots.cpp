@@ -426,6 +426,15 @@ std::vector<Shot> shots() {
   two.adapters.push_back({"2:3", "RTL8812BU, port 3"});
   add({"signal_adapters", two, on_tab(Tab::Signal, [](Settings &s) { s.gain_auto = false; }),
        [](Stand &d) { d.scroll(12); }, 1280, 800, 1, [](WindowInfo &w) { w.path = WindowInfo::Path::Composited; }});
+  AppState c5 = live();
+  c5.c5 = true;
+  c5.adapters = {{"1:2", "ESP32-C5, port 2", true}};
+  c5.headline = "F2 · 5760 MHz", c5.detail = "NTSC · black and white · 60 fps";
+  c5.stats = tr(Txt::c5_stats) + " · " + tr(Txt::c5_sync, {31}) + " · " + tr(Txt::c5_gain, {61}) + " · " +
+             tr(Txt::c5_load, {72}) + "\n" + tr(Txt::c5_hiccups, {3}) + " · " + tr(Txt::c5_rows_lost, {0});
+  const auto its_adapter = [](Settings &set) { set.adapter = "1:2"; };
+  add({"signal_c5", c5, on_tab(Tab::Signal, its_adapter)});
+  add({"signal_c5_foot", c5, on_tab(Tab::Signal, its_adapter), [](Stand &d) { d.scroll(12); }});
   add({"signal_path_unknown", live(), on_tab(Tab::Signal), [](Stand &d) { d.scroll(12); }, 1280, 800, 1,
        [](WindowInfo &w) { w.path = WindowInfo::Path::Unknown; }});
   const auto open_dev = [](Stand &d) {

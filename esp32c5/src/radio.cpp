@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <iterator>
 
-#include "wire.h"
+#include "shared/wire.h"
 
 extern "C" {
 void phy_disable_agc(void);

@@ -5,12 +5,7 @@
 #include <cstdlib>
 #include <iterator>
 
-#ifdef ESP_PLATFORM
-#include <esp_attr.h>
-#define C5_FAST IRAM_ATTR
-#else
-#define C5_FAST
-#endif
+#include "fast.h"
 
 namespace c5 {
 
@@ -154,7 +149,8 @@ C5_FAST void ChipVideo::draw(uint32_t edge, int row) {
     before = now;
     *++out = s;
   }
-  const int32_t gain = _sign * (255 * 16 * 1024 * 2) / (depth * 5 * window), black = _sign * _blank * window / 16;
+  const int32_t white_depths_q8 = _pal ? 256 * 7 / 3 : 256 * 5 / 2;
+  const int32_t gain = _sign * (255 * 16 * 256) / (depth * window) * 1024 / white_depths_q8, black = _sign * _blank * window / 16;
   const int32_t each = (span << 8) / _w;
   int32_t x8 = 0;
   for (int x = 0; x < _w; ++x, x8 += each) {
@@ -172,11 +168,8 @@ C5_FAST void ChipVideo::line(uint32_t edge) {
   const bool second = may_be_broad && mean(edge + bytes(us10(420)), us10(20)) < middle;
   if (first || second) {
     if (!_broad && _line > 200) {
-      _pal = _line > 285;
-      if (_draws) _field(_who, _next >= _h && locked());
-      _draws = locked();
-      _line = 0;
-      _next = first ? 0 : 1;
+      _pal = pal_by(_line);
+      next_field(first ? 0 : 1);
     }
     _broad = true;
     ++_line;
@@ -184,6 +177,13 @@ C5_FAST void ChipVideo::line(uint32_t edge) {
   }
   if (_line > 8) _broad = false;
   ++_line;
+  const int field_lines = _pal ? 312 : 262;
+  if (_draws && _line > field_lines + kFieldLate) {
+    const int line = _line - field_lines;
+    _pal = _period > _nominal;
+    next_field(_odd ? 0 : 1);
+    _line = line;
+  }
 
   const int32_t tip = mean(edge + bytes(us10(16)), us10(16)), blank = mean(edge + bytes(us10(60)), us10(17));
   const int32_t depth = _blank - _tip;
@@ -209,6 +209,20 @@ C5_FAST void ChipVideo::line(uint32_t edge) {
       _next += 2;
     }
   }
+}
+
+bool ChipVideo::pal_by(int lines) const {
+  if (std::abs(lines - 262) < kFieldLate) return false;
+  if (std::abs(lines - 312) < kFieldLate) return true;
+  return _period > _nominal;
+}
+
+C5_FAST void ChipVideo::next_field(int first_row) {
+  if (_draws) _field(_who, _next >= _h && locked());
+  _draws = locked();
+  _odd = first_row == 1;
+  _next = first_row;
+  _line = 0;
 }
 
 C5_FAST void ChipVideo::next_line() {

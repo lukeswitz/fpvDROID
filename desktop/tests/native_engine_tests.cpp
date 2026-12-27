@@ -16,11 +16,19 @@
 #include <thread>
 #include <vector>
 
+#ifndef _WIN32
+#include <fcntl.h>
+#include <poll.h>
+#include <termios.h>
+#include <unistd.h>
+#endif
+
 #include "app/dev_tools.h"
 #include "app/files.h"
 #include "app/json.h"
 #include "app/radio_status.h"
 #include "radio/crc32.h"
+#include "c5_board.h"
 #include "decoder_tests.h"  // native/tests: the signal, and CHECK
 #include "log.h"
 #include "shell/native_engine.h"
@@ -156,6 +164,107 @@ struct Rig {
 };
 
 std::string g_recording;
+
+#ifndef _WIN32
+class SerialBoard {
+public:
+  BoardState state;
+  SerialBoard() : _fd(posix_openpt(O_RDWR | O_NOCTTY)) {
+    fcntl(_fd, F_SETFL, O_NONBLOCK);
+    CHECK(_fd >= 0 && grantpt(_fd) == 0 && unlockpt(_fd) == 0);
+    const char *name = ptsname(_fd);
+    path = name ? name : "";
+    _held = ::open(path.c_str(), O_RDWR | O_NOCTTY);
+    termios t{};
+    tcgetattr(_held, &t);
+    cfmakeraw(&t);
+    tcsetattr(_held, TCSANOW, &t);
+    _thread = std::thread([this] { run(); });
+  }
+  ~SerialBoard() {
+    _stop = true;
+    _thread.join();
+    ::close(_held);
+    ::close(_fd);
+  }
+  std::string path;
+
+private:
+  void run() {
+    char in[256];
+    uint8_t out[1024];
+    while (!_stop) {
+      pollfd p{_fd, POLLIN, 0};
+      if (poll(&p, 1, 1) > 0 && (p.revents & POLLIN)) {
+        const ssize_t n = ::read(_fd, in, sizeof in);
+        const std::lock_guard l(state.m);
+        if (n > 0) state.hear({in, static_cast<size_t>(n)});
+      }
+      {
+        const std::lock_guard l(state.m);
+        if (state.streams && state.out.empty()) state.put(state.video);
+      }
+      for (bool more = true; more && !_stop;) {
+        size_t n = 0;
+        {
+          const std::lock_guard l(state.m);
+          n = std::min(sizeof out, state.out.size());
+          std::copy_n(state.out.begin(), n, out);
+          state.out.erase(state.out.begin(), state.out.begin() + static_cast<ptrdiff_t>(n));
+          more = n > 0;
+        }
+        for (size_t at = 0; at < n && !_stop;) {
+          pollfd w{_fd, POLLOUT, 0};
+          const ssize_t wrote = poll(&w, 1, 50) > 0 ? ::write(_fd, out + at, n - at) : 0;
+          if (wrote > 0) {
+            at += static_cast<size_t>(wrote);
+            continue;
+          }
+          const std::lock_guard l(state.m);
+          state.out.clear();
+          more = false;
+          break;
+        }
+      }
+    }
+  }
+  const int _fd;
+  int _held = -1;
+  std::atomic<bool> _stop{false};
+  std::thread _thread;
+};
+
+void an_esp32_c5_is_the_radio() {
+  SerialBoard board;
+  Chip chip;
+  {
+    const std::lock_guard l(board.state.m);
+    board.state.video = chip.play(four_bit(grey_bars(0.5, kNtscTv)));
+  }
+  const Adapter c5{.bus = 1, .port = "2", .vid = 0x303a, .pid = 0x1001, .speed = 2, .serial = board.path};
+  Rig r;
+  CHECK(r.engine.usb3_switch(c5) == "not_needed");
+  const std::string why = r.engine.open(c5);
+  if (!why.empty()) std::fprintf(stderr, "open: %s\n", why.c_str());
+  CHECK(why.empty());
+  CHECK(r.engine.superspeed() && r.engine.status().open && r.engine.status().c5);
+  Settings s;
+  r.engine.set_picture(s);
+  CHECK(!r.engine.set_signal(s));
+  r.engine.watch(5800e6, true, false);
+  CHECK(wait_for([&] { return r.picture() && r.clips.kept > 3; }));
+  CHECK(r.mode() == "watch 5800");
+  CHECK(wait_for([&] { return r.engine.status().video.locked; }));
+  CHECK(r.seen.parts > 20);
+  CHECK(r.engine.spectrum(5600e6, 5900e6) == kp::desk::Spectrum{});
+  r.engine.close();
+  CHECK(!r.engine.status().c5 && !r.engine.status().open);
+  CHECK(wait_for([&] { return !r.picture(); }, 5));
+  CHECK(wait_for([&] { return board.state.count("I") > 0; }));
+  const std::string after = r.engine.open(c5);
+  CHECK(after.empty());
+}
+#endif
 
 void an_adapter_that_cannot_be_opened() {
   set_env("KP_SIM_FILE", "no such file.cs16");
@@ -369,6 +478,9 @@ int main() {
     if (l >= kp::LogLevel::Error || std::getenv("KP_TEST_VERBOSE")) std::fprintf(stderr, "    %s\n", line);
   });
   g_recording = make_recording();
+  #ifndef _WIN32
+  an_esp32_c5_is_the_radio();
+#endif
   an_adapter_that_cannot_be_opened();
   usb3_is_not_asked_for_where_it_is();
   the_settings_that_need_a_tune();

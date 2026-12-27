@@ -231,7 +231,8 @@ bool Link::keeps_its_place(const Adapter &other) const {
 // The adapter to use, of those on the bus; null: none of them.
 const Adapter *Link::find() const {
   const auto first = [&](auto &&is_it) -> const Adapter * {
-    const auto a = std::find_if(_adapters.begin(), _adapters.end(), is_it);
+    const auto a = std::find_if(_adapters.begin(), _adapters.end(),
+                                [&](const Adapter &x) { return (!x.c5() || chosen(x)) && is_it(x); });
     return a == _adapters.end() ? nullptr : &*a;
   };
   const std::string choice = _settings.get().adapter;
@@ -243,7 +244,8 @@ const Adapter *Link::find() const {
     if (const Adapter *a = first([&](const Adapter &x) { return chosen(x); })) return a;
     // One that is alone is taken whatever was chosen, as the system may number its buses otherwise at each start: unless
     // the one chosen has been there, and is away. And any, where it may be the one chosen after all.
-    if (!_unsure && (_adapters.size() != 1 || _seen == choice)) return nullptr;
+    const auto others = std::count_if(_adapters.begin(), _adapters.end(), [](const Adapter &x) { return !x.c5(); });
+    if (!_unsure && (others != 1 || _seen == choice)) return nullptr;
   }
   // (Windows lists one that another program has as free: only opening it told)
   const auto theirs = [&](const Adapter &x) { return x.key() == _theirs; };
@@ -252,7 +254,7 @@ const Adapter *Link::find() const {
   if (const Adapter *a = first([&](const Adapter &x) { return x.key() == _last && !theirs(x); })) return a;
   if (const Adapter *a = first([&](const Adapter &x) { return free(x) && !theirs(x); })) return a;
   if (const Adapter *a = first([&](const Adapter &x) { return x.key() == _last; })) return a;
-  return _adapters.empty() ? nullptr : &_adapters.front();
+  return first([](const Adapter &) { return true; });
 }
 
 std::vector<AdapterChoice> Link::choices() const {
@@ -261,7 +263,8 @@ std::vector<AdapterChoice> Link::choices() const {
   for (const Adapter &a : _adapters) {
     const bool alike = std::count_if(_adapters.begin(), _adapters.end(),
                                      [&](const Adapter &x) { return x.port == a.port; }) > 1;  // (on two buses)
-    all.push_back({chosen(a) ? choice : a.key(), tr(Txt::adapter_on_port, {"RTL8812BU", alike ? a.key() : a.port})});
+    all.push_back({chosen(a) ? choice : a.key(),
+                   tr(Txt::adapter_on_port, {a.c5() ? "ESP32-C5" : "RTL8812BU", alike ? a.key() : a.port}), a.c5()});
   }
   return all;
 }
@@ -269,7 +272,7 @@ std::vector<AdapterChoice> Link::choices() const {
 bool Link::can_give_back() const {
   if (_given_back || _setting != Setting::No) return false;
   return _set_up_there.value_or(false) || std::any_of(_adapters.begin(), _adapters.end(), [](const Adapter &a) {
-           return a.access == Adapter::Access::Ok;
+           return !a.c5() && a.access == Adapter::Access::Ok;
          });
 }
 
@@ -355,7 +358,10 @@ void Link::open(LinkState how, const std::string &note) {
     _given_back = false;
     if (std::exchange(_switch_deadline, 0) == 0) {
       if (_drops > 0 && _back_by == 0) _back_by = now() + kDropBackMs;
-      return set(LinkState::NoAdapter, _adapters.empty() || other ? "" : tr(Txt::status_other_adapter_detail));
+      const bool only_c5 = _settings.get().adapter.empty() &&
+                           std::any_of(_adapters.begin(), _adapters.end(), [](const Adapter &x) { return x.c5(); });
+      return set(LinkState::NoAdapter, _adapters.empty() || other ? ""
+                                       : tr(only_c5 ? Txt::status_c5_not_chosen : Txt::status_other_adapter_detail));
     }
     there = find();  // (another there may take its place now)
     if (!there) return set(LinkState::Failed, tr(Txt::link_gone_after_switch));
@@ -422,7 +428,7 @@ void Link::open(LinkState how, const std::string &note) {
                 }
                 _opened_at = now();
                 if (taken(l->error)) return in_use(a, l->error);
-                if (!l->error.empty()) return fail_later(tr(Txt::link_no_start), l->error);
+                if (!l->error.empty()) return fail_later(tr(a.c5() ? Txt::c5_no_start : Txt::link_no_start), l->error);
                 // _failures is not forgotten yet: a radio that opens and then never streams is still failing
                 _ran = true;
                 if (_theirs == a.key()) _theirs.clear();

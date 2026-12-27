@@ -124,6 +124,18 @@
     <string name="adapter_away">Port %1$s, not plugged in</string>
     <!-- the status, with another plugged in than the one chosen -->
     <string name="status_other_adapter_detail">The adapter chosen under Signal is not plugged in. Plug it in, or choose another.</string>
+    <string name="status_c5_not_chosen">An ESP32-C5 is plugged in. To watch with it, choose it under Signal, Adapter.</string>
+    <string name="c5_no_start">The ESP32-C5 didn\'t start. It needs fpvDROID\'s firmware on it.</string>
+    <string name="c5_no_hdzero">The ESP32-C5 receives analog video only. HDZero needs the RTL8812BU adapter.</string>
+    <string name="c5_out_of_reach">The ESP32-C5 can\'t tune this channel. It reaches 5180 to 5885 MHz.</string>
+    <string name="c5_no_spectrum">The ESP32-C5 has no spectrum. That needs the RTL8812BU adapter.</string>
+    <string name="c5_not_this">This needs the RTL8812BU adapter.</string>
+    <string name="c5_stats">ESP32-C5, 240 x 180, black and white</string>
+    <string name="c5_sync">sync %1$d dB</string>
+    <string name="c5_gain">gain step %1$d</string>
+    <string name="c5_load">chip %1$d%% busy</string>
+    <string name="c5_hiccups">%1$d hiccups</string>
+    <string name="c5_rows_lost">%1$d rows left out</string>
     <!-- the status while another program has the adapter open: its headline, and under it which one, "Google Chrome", where the
          system says so. It is tried again by itself -->
     <string name="status_in_use">Adapter in use</string>

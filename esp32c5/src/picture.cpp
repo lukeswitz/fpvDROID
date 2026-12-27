@@ -1,13 +1,14 @@
 #include "picture.h"
 
-#include <esp_attr.h>
+#include <cstring>
 
-#include "row_code.h"
+#include "fast.h"
+#include "shared/row_code.h"
 #include "usb_link.h"
 
 namespace c5 {
 
-IRAM_ATTR void Picture::row(int row, const uint8_t *pixels, bool pal) {
+C5_FAST void Picture::row(int row, const uint8_t *pixels, bool pal) {
   if (_held > 0 && row != _first + _held * wire::kRowsApart) flush();
   if (_held == 0) {
     _first = row;
@@ -18,14 +19,14 @@ IRAM_ATTR void Picture::row(int row, const uint8_t *pixels, bool pal) {
   if (++_held == wire::kRowsTogether) flush();
 }
 
-IRAM_ATTR void Picture::flush() {
+C5_FAST void Picture::flush() {
   if (_held == 0) return;
   reinterpret_cast<wire::Rows *>(_payload)->count = static_cast<uint8_t>(_held);
   if (!usb::send(wire::Type::Rows, _payload, sizeof(wire::Rows) + _held * wire::kRowBytes)) _left_out += _held;
   _held = 0;
 }
 
-IRAM_ATTR void Picture::field(bool whole) {
+C5_FAST void Picture::field(bool whole) {
   flush();
   ++_number;
   if (whole) ++_fields;

@@ -1,7 +1,7 @@
 #pragma once
 #include <cstddef>
 
-#include "wire.h"
+#include "shared/wire.h"
 
 namespace c5::usb {
 

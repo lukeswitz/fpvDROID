@@ -15,7 +15,8 @@ namespace {
 // The adapters to choose from: any, those that are plugged in, and the one chosen, if that is away.
 void adapter_row(Page &p, Context &c) {
   const std::vector<AdapterChoice> &all = c.state.adapters;
-  if (all.size() < 2 && c.s.adapter.empty()) return;
+  const bool c5 = std::any_of(all.begin(), all.end(), [](const AdapterChoice &a) { return a.c5; });
+  if (all.size() < 2 && !c5 && c.s.adapter.empty()) return;
   std::vector<AdapterChoice> choices = {{"", tr(Txt::adapter_any)}};
   choices.insert(choices.end(), all.begin(), all.end());
   const auto is_chosen = [&](const AdapterChoice &a) { return a.key == c.s.adapter; };
@@ -69,17 +70,18 @@ void SignalPage::draw(Context &c, const Box &at) {
   else if (c.state.info && c.state.info->usb_loses) rate = c.state.info->hdzero ? Txt::usb_loses_hdzero : Txt::usb_loses;
   changed |= choice(p, c, Txt::sample_rate, tr(rate), 216,
                     {tr(Txt::choice_auto), tr(Txt::sample_rate_40), tr(Txt::sample_rate_20)}, &Settings::sample_rate,
+                    !c.state.c5,
                     {tr(Txt::sample_rate_detail), tr(Txt::sample_rate_fell_back), tr(Txt::usb_loses),
                      tr(Txt::usb_loses_hdzero)});
   p.line();
   changed |= choice(p, c, Txt::diversity, tr(Txt::diversity_detail), 184,
-                    {tr(Txt::diversity_best), tr(Txt::diversity_combine)}, &Settings::diversity);
+                    {tr(Txt::diversity_best), tr(Txt::diversity_combine)}, &Settings::diversity, !c.state.c5);
   p.line();
   // at 20 MS/s the stream is too narrow to sit beside the channel, and the radio stays centred whatever this says
   changed |= toggle(p, c, Txt::offset_tune, tr(Txt::offset_tune_detail), &Settings::offset_tune,
-                    c.s.sample_rate != RateChoice::R20 && !fell_back);
+                    c.s.sample_rate != RateChoice::R20 && !fell_back && !c.state.c5);
   p.line();
-  changed |= toggle(p, c, Txt::blind_spot_repair, tr(Txt::blind_spot_repair_detail), &Settings::blind_spot_repair);
+  changed |= toggle(p, c, Txt::blind_spot_repair, tr(Txt::blind_spot_repair_detail), &Settings::blind_spot_repair, !c.state.c5);
   p.line();
   int manual = !c.s.gain_auto;
   if (p.choice(tr(Txt::gain), tr(Txt::gain_detail), 170, {tr(Txt::choice_auto), tr(Txt::gain_manual)}, &manual)) {

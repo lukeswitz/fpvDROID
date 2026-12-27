@@ -22,4 +22,6 @@ inline bool known_adapter(int vid, int pid) {
   return false;
 }
 
+inline bool serial_receiver(int vid, int pid) { return vid == 0x303a && pid == 0x1001; }
+
 }  // namespace kp::desk

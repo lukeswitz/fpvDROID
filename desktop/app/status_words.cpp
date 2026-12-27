@@ -100,6 +100,13 @@ std::string picture_words(const RadioStatus::Video &v, std::optional<double> snr
 }
 
 std::string figures_words(const RadioStatus &st, const PictureDelay &delay) {
+  if (st.c5) {
+    const RadioStatus::C5 &c = *st.c5;
+    const std::string signal = c.sync_db > 0 ? tr(Txt::c5_sync, {std::lround(c.sync_db)}) : "";
+    return joined({joined({tr(Txt::c5_stats), signal, tr(Txt::c5_gain, {c.gain}), tr(Txt::c5_load, {c.load})}),
+                   joined({tr(Txt::c5_hiccups, {c.late}), tr(Txt::c5_rows_lost, {c.rows_left_out})}), delay_words(delay)},
+                  "\n");
+  }
   const bool streaming = st.watch_msps > 0;
   const std::string usb = joined({tr(st.usb3 ? Txt::stats_usb3 : Txt::stats_usb2),
                                   streaming ? tr(Txt::stats_rate, {st.watch_msps}) : ""});
