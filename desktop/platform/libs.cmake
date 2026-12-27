@@ -11,5 +11,5 @@ endif()
 if(APPLE)
   target_compile_options(desk_platform PRIVATE $<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>)
   target_link_libraries(desk_platform PUBLIC "-framework AppKit" "-framework Foundation" "-framework Metal"
-                        "-framework CoreGraphics")
+                        "-framework CoreGraphics" "-framework CoreFoundation" "-framework IOKit")
 endif()

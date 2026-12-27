@@ -178,8 +178,8 @@ The line at the top of the menu says what is wrong and what to do about it. Beyo
   opened again each time it comes back, so the picture may still come.
 - **Adapter in use.** Another program has it open: Play RX, a page in a browser, or on Linux a virtual machine. Only one can
   have it at a time. Close that program or page, and the radio starts by itself within a few seconds. fpvDROID names the
-  program where the system lets it look: not one that runs as administrator or for another user, and none on a Mac. Of two
-  adapters it takes the free one, unless you chose the other under Signal.
+  program where the system lets it look: not one that runs as administrator or for another user. Of two adapters it takes the
+  free one, unless you chose the other under Signal.
 - **Blocks are dropped, or it runs at 20 MS/s.** Small hiccups are normal at 40 MS/s on a PC: a few of its 4900 blocks a second
   get lost, a few more while other programs keep the computer busy, and the picture hardly shows it. Only if it is much more
   does Auto go to 20, and the Signal tab says so. Then try another port (those of one computer can differ a lot), and move
@@ -195,7 +195,7 @@ The line at the top of the menu says what is wrong and what to do about it. Beyo
   know what started on the computer just then. The log has a line for each time.
 - **The computer can't keep up.** Here the processor is too slow, not the USB link, and the message says what to turn off, if
   there is something. If another program takes much of a processor that is nearly full, the message names that program and its
-  share instead. (Not on a Mac.)
+  share instead. (On a Mac only programs that run as your own user.)
 - **Windows: Driver needed comes back.** Press Install driver again. If it stays, send the logs.
 - **Windows: the adapter is with WSL or a virtual machine.** While it is passed on to one of those, it is gone for Windows, or
   seems to need a driver. Detach it there first. Don't press Install driver.

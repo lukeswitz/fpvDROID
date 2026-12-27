@@ -33,7 +33,7 @@ std::optional<int64_t> free_bytes(const std::string &path);
 std::string system_line();     // for the log: "Windows 11 26200, Ryzen 9 7950X, NVIDIA ..."
 
 // ---- the processor: how busy it was, and which other programs took the most, over the looks since the last answer
-// (SystemPorts::processor_use). macOS says nothing. Some 10 ms: not for the session's thread, nor the picture's. ----
+// (SystemPorts::processor_use). macOS tells of the user's own programs alone. Some 10 ms: not for the session's thread, nor the picture's. ----
 ProcessorUse processor_use(bool answer);
 
 // ---- the web, for the update check: a GET of an https address, "" when it fails. Blocks. ----
@@ -56,8 +56,8 @@ GivenBack give_adapter_back(const Adapter *a);
 // plugged in or without. Looks through some hundred files of the system's.
 bool set_up_there();
 // The program that has this adapter open, by the name its maker gives it ("Google Chrome"), or its file's ("PlayRX"). "": none
-// was found, for want of the right to look into it, or because this system is not asked (macOS). Asked when the adapter has
-// just been refused: 20 to 60 ms on Windows, 5 to 15 on Linux, and never more than 0.5 s.
+// was found, or it may not be looked into. Asked when the adapter has just been refused: 20 to 60 ms on Windows, 5 to 15 on
+// Linux, and never more than 0.5 s.
 std::string who_has(const Adapter &a);
 
 }  // namespace kp::desk

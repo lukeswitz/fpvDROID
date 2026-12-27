@@ -104,11 +104,6 @@ private:
 
 }  // namespace
 
-#if defined(__APPLE__)
-void find_access(std::vector<Adapter> &) {}  // nothing is to be set up: whoever is logged in may open it
-std::string who_has(const Adapter &) { return {}; }  // (IOKit's UsbExclusiveOwner may tell: nobody has tried it on a Mac)
-#endif
-
 std::vector<Adapter> list_adapters() {
   std::vector<Adapter> out;
   libusb_context *ctx = context();
