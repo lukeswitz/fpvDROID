@@ -198,6 +198,7 @@ struct Run {
   Holed holed;             // banks handed on with holes (BankInfo::holes): number, holes
   wsdr::StreamStats st;
   std::string error;       // what ended the run, if anything did
+  bool beyond = false;
   uint32_t next = 0;       // the bank the framing was at when the transfers ran out
   // every bank the chip went through is either handed on or counted as lost
   bool accounts_for(uint32_t chip_banks) const { return error.empty() && banks.size() + drops == chip_banks; }
@@ -234,7 +235,9 @@ static Run feed(const Stream &s, bool keep_short = true) {
   BankAssembler as(c, r.st);
   try {
     for (const Xfer &t : s.x) {
-      if (!as.feed(t.data(), static_cast<int>(t.size()))) continue;
+      const bool ended = as.feed(t.data(), static_cast<int>(t.size()));
+      r.beyond |= as.part() > 4;
+      if (!ended) continue;
       const wsdr::BankInfo &bi = as.info();
       r.banks.push_back(bi.seq);
       if (bi.holes) r.holed.emplace_back(bi.seq, bi.holes);
@@ -246,6 +249,7 @@ static Run feed(const Stream &s, bool keep_short = true) {
     r.error = e.what();
   }
   r.next = as.seq();
+  CHECK(!r.beyond);
   return r;
 }
 
@@ -571,6 +575,28 @@ static void packet_cut() {
   const Run v = feed(u);
   CHECK(v.error.empty() && v.wrong == 0 && v.banks == range(0, 8, {1}));
   CHECK(v.drops == 1 && v.start_drops == 1 && v.st.cut == 1 && v.st.start_late_skips == 1 && v.st.mid_drops == 0);
+}
+
+static void packet_cut_then_one_without_a_number() {
+  for (int had = 0; had < 3; had++) {
+    Stream s;
+    s.whole(6);
+    s.parts(0, had);
+    const Xfer cut = head(s.part(3), 15360);
+    s.numbered = false;
+    const Xfer after = s.part(had);
+    s.numbered = true;
+    s.put(join(cut, head(after, 1024)));
+    s.put(tail_from(after, 1024));
+    s.put(s.trl());
+    s.done();
+    s.whole(6);
+    for (const bool keep : {true, false}) {
+      const Run r = feed(s, keep);
+      CHECK(r.error.empty() && r.wrong == 0 && r.accounts_for(s.n));
+      CHECK(r.banks == range(0, 13, {6}) && r.holed.empty() && r.st.cut == 1);
+    }
+  }
 }
 
 // The onboard program does not send a bank it is too late for: the next trailer's number and its count of skipped
@@ -1774,6 +1800,7 @@ int main() {
   packet_out_of_place();
   packet_twice();
   packet_cut();
+  packet_cut_then_one_without_a_number();
   chip_skips();
   strays();
   late_and_overwritten();
