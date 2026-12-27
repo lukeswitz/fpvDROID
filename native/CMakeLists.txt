@@ -33,7 +33,7 @@ endif()
 
 # ---- radio ----
 if(FPVDROID_RADIO)
-  if(ANDROID OR (WIN32 AND NOT MINGW))
+  if(ANDROID OR APPLE OR (WIN32 AND NOT MINGW))
     include(cmake/libusb.cmake)  # libusb from source, which devourer then links
   endif()
   # wifi-sdr assembles the on-chip streamer with mipsel binutils (shell.nix: FPVDROID_MIPS_PREFIX)
@@ -44,7 +44,8 @@ if(FPVDROID_RADIO)
   endif()
   include(cmake/patches.cmake)  # Play RX's wifi-sdr + devourer patches (patches/), applied once
   include(cmake/firmware.cmake)
-  if(CMAKE_HOST_WIN32 AND NOT WSDR_FW_PREBUILT)  # ... or takes it as kept here: Windows has no mipsel binutils
+  # ... or takes it as kept here: Windows and macOS have no mipsel binutils
+  if((CMAKE_HOST_WIN32 OR CMAKE_HOST_APPLE) AND NOT WSDR_FW_PREBUILT)
     set(WSDR_FW_PREBUILT ${KP_FIRMWARE_KEPT})
     kp_firmware_is_current()
   endif()
