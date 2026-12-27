@@ -361,8 +361,9 @@ As of December 2026:
   minute and a half it ran, and recorded with Apple's encoder. HDZero off the air as well (720p60 on R5, a transmitter in the
   same room): found by a scan in 3 seconds, watched for over three minutes, in a window and full screen, with no block lost
   and no picture dropped, and recorded. Its tests pass there. The Intel half of the package on the same Mac, by Rosetta: its
-  tests, and the analog picture at 40 MS/s with no block lost. **Not** tested: the app on a Mac with an Intel chip, the
-  downloaded .dmg and its **Open Anyway**, an older macOS, a second monitor, a weak HDZero signal, hours of it, a link that
-  loses data.
+  tests, and the analog picture at 40 MS/s with no block lost. Without an adapter, on a second Mac with an Apple chip:
+  the tests that open no window, and clips whose app was killed while it recorded, which kept all but the last second.
+  **Not** tested: the app on a Mac with an Intel chip, the downloaded .dmg and its **Open Anyway**, an older macOS, a second
+  monitor, a weak HDZero signal, hours of it, a link that loses data, another program that has the adapter.
 
 Reports are welcome, good ones too.
