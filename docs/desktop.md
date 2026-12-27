@@ -307,9 +307,19 @@ that commit are done. **Wait for them before you publish the draft**: it takes l
 themselves: if one's are missing, its job in the `desktop-app` run of that commit has failed or was cancelled; run it again and
 they are added when it ends. A release that is out already gets those it lacks, and none it has is replaced.
 
-The version is the Android app's `versionName`. Nothing is signed on Windows. For a Mac, `desktop/mac/bundle.sh` signs and
-notarises with a Developer ID, which the project does not have. The icons are made from the Android app's drawing by
-`desktop/mac/icon.py`.
+The version is the Android app's `versionName`. Nothing is signed on Windows. The icons are made from the Android app's
+drawing by `desktop/mac/icon.py`.
+
+For a Mac, `desktop/mac/bundle.sh` signs and notarises with a Developer ID, which the project does not have yet. Once the
+repository has these secrets, `desktop-app.yml` does it for every build of `main`; without them the package is signed ad hoc,
+and macOS asks for **Open Anyway**:
+
+| Secret | What it is |
+|---|---|
+| `MACOS_CERTIFICATE` | The "Developer ID Application" certificate with its key, exported as a .p12, in base64 |
+| `MACOS_CERTIFICATE_PASSWORD` | The password of that .p12 |
+| `MACOS_NOTARY_KEY` | An App Store Connect API key (.p8), in base64 |
+| `MACOS_NOTARY_KEY_ID`, `MACOS_NOTARY_ISSUER` | That key's ID, and its issuer ID |
 
 After a crash the log names places in the program: `fpvdroid.exe+0x1234`, on Linux `fpvdroid(+0x1234)`. Which function and
 line that is, the program's symbols tell. They are `symbols-...` beside the packages, at the foot of the `desktop-app` run
@@ -319,6 +329,13 @@ by the script:
 ```sh
 llvm-symbolizer --obj=fpvdroid.exe --relative-address 0x1234    # Windows, with fpvdroid.pdb beside the program
 addr2line -Cfie fpvdroid.debug 0x1234                           # Linux
+```
+
+On a Mac the crash report is macOS's own, in `~/Library/Logs/DiagnosticReports`. It has each place's address, and under
+"Binary Images" the one fpvDROID was loaded at:
+
+```sh
+atos -o fpvdroid.dSYM/Contents/Resources/DWARF/fpvdroid -arch arm64 -l LOADED_AT ADDRESS    # x86_64 on an Intel Mac
 ```
 
 ## What has been tested

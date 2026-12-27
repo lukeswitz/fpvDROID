@@ -4,9 +4,8 @@
 # (window-...). desktop.yml tests what the app stands on, native/, by itself; desktop-release.yml puts what was built of
 # main on the releases page.
 #
-# The Mac's job may fail, and the run is a good one all the same; the job still ends red, with what went wrong on the run's
-# page. But GitHub does not always have a Mac free (2026-12-26: none within 15 minutes): it then cancels the job, and that
-# does fail the run. The releases get the other systems' packages all the same (desktop-release.yml).
+# GitHub does not always have a Mac free (2026-12-26: none within 15 minutes): it then cancels the job, and that fails the
+# run. The releases get the other systems' packages all the same (desktop-release.yml).
 name: desktop-app
 
 on:
@@ -35,12 +34,10 @@ jobs:
           # older C library than the one they were built on.
           - name: linux-x64
             os: ubuntu-24.04
-          - name: macos-universal  # (tested as what the runner is, arm64; the job below has an Intel Mac)
+          - name: macos-universal  # (tested as what the runner is, arm64; the jobs below have an Intel Mac)
             os: macos-15
-            may_fail: true
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.may_fail || false }}
     timeout-minutes: 60
     defaults:
       run:
@@ -94,6 +91,44 @@ jobs:
           name: window-${{ matrix.name }}
           path: window/*
           overwrite: true
+      - name: Signing identity
+        if: runner.os == 'macOS' && github.event_name == 'push'
+        env:
+          CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.MACOS_NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.MACOS_NOTARY_ISSUER }}
+        run: |
+          if [ -z "$CERTIFICATE" ]; then
+            echo "There is no MACOS_CERTIFICATE secret: the package is signed ad hoc"
+            exit 0
+          fi
+          umask 077
+          keychain=$RUNNER_TEMP/signing.keychain-db
+          password=$(uuidgen)
+          tr -d '[:space:]' <<< "$CERTIFICATE" | base64 -d > "$RUNNER_TEMP/signing.p12"
+          tr -d '[:space:]' <<< "$NOTARY_KEY" | base64 -d > "$RUNNER_TEMP/notary.p8"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/signing.p12" -k "$keychain" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+          identity=$(security find-identity -v -p codesigning "$keychain" |
+            sed -n 's/.*"\(Developer ID Application: .*\)".*/\1/p' | sed -n 1p)
+          if [ -z "$identity" ]; then
+            echo "::error::MACOS_CERTIFICATE holds no valid Developer ID Application certificate"
+            exit 1
+          fi
+          xcrun notarytool store-credentials fpvdroid --key "$RUNNER_TEMP/notary.p8" --key-id "$NOTARY_KEY_ID" \
+            --issuer "$NOTARY_ISSUER" --keychain "$keychain"
+          rm "$RUNNER_TEMP/signing.p12" "$RUNNER_TEMP/notary.p8"
+          {
+            echo "FPVDROID_SIGN=$identity"
+            echo "FPVDROID_NOTARY=fpvdroid"
+            echo "FPVDROID_KEYCHAIN=$keychain"
+          } >> "$GITHUB_ENV"
       # (after a test that failed too, for a look at it: under another name, which goes to no release)
       - name: Package
         id: package
@@ -107,7 +142,7 @@ jobs:
           overwrite: true
       # (for no release: desktop-release.yml takes what is called fpvdroid-...)
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && runner.os != 'macOS' }}
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         with:
           name: symbols-${{ matrix.name }}
           path: build/desktop-app/symbols/*
@@ -128,7 +163,7 @@ jobs:
     needs: app
     if: ${{ !cancelled() }}
     runs-on: macos-15-intel
-    continue-on-error: true  # (as the Mac's job above; and there is no package where that one failed)
+    continue-on-error: true  # (there is no package where the Mac's job above failed)
     timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@v4
@@ -141,3 +176,21 @@ jobs:
           codesign --verify --strict --verbose=2 image/fpvDROID.app
           image/fpvDROID.app/Contents/MacOS/fpvdroid --version
           hdiutil detach image
+
+  intel-mac-tests:
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    env:
+      CMAKE_ARGS: -DCMAKE_OSX_ARCHITECTURES=x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - name: Submodules
+        run: |
+          git submodule update --init third_party/wifi-sdr
+          git -C third_party/wifi-sdr submodule update --init external/devourer
+      - name: ffmpeg
+        run: brew install ffmpeg
+      - name: Build
+        run: bash scripts/build-desktop-app.sh build
+      - name: Test
+        run: bash scripts/build-desktop-app.sh test
