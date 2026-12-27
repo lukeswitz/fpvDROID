@@ -37,9 +37,9 @@ jobs:
           git submodule update --init third_party/libusb third_party/wifi-sdr
           git -C third_party/wifi-sdr submodule update --init external/devourer
 
-      - uses: cachix/install-nix-action@v31
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086  # v31
       # the Nix store between runs: the mipsel cross binutils are not in cache.nixos.org (built from source)
-      - uses: DeterminateSystems/magic-nix-cache-action@v15
+      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7  # v15
         with:
           use-flakehub: false
 

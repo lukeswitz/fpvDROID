@@ -12,7 +12,12 @@ const root = process.argv[3] ? resolve(process.argv[3]) : join(fileURLToPath(new
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png' };
 
 createServer(async (req, res) => {
-  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
+  let path;
+  try {
+    path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
+  } catch {
+    return res.writeHead(400).end('bad request');
+  }
   const file = join(root, path.endsWith('/') ? path + 'index.html' : path);
   if (!file.startsWith(root)) return res.writeHead(403).end();
   try {
