@@ -503,6 +503,7 @@ int main() {
 
 #elif defined(__linux__)
 
+#include <sys/stat.h>
 #include <unistd.h>
 
 #include "app/text.h"
@@ -593,6 +594,18 @@ void script() {
     CHECK(run.out.find("2-1.4: no Wi-Fi driver has it") != std::string::npos);
   }
   CHECK(kp::desk::setup_command("linux/not-there", "status").empty());
+  const fs::path planted = r.path / "fpvdroid-setup-adapter";
+  std::ofstream(planted) << "#!/bin/sh\n";
+  SAME(kp::desk::setup_command(planted, "status").size(), 5u);
+  fs::permissions(planted, fs::perms::others_write, fs::perm_options::add);
+  CHECK(kp::desk::setup_command(planted, "status").empty());
+  fs::permissions(planted, fs::perms::others_write, fs::perm_options::remove);
+  if (geteuid() == 0) {
+    CHECK(chown(planted.c_str(), 12345, 12345) == 0);
+    CHECK(kp::desk::setup_command(planted, "status").empty());
+    CHECK(chown(planted.c_str(), 0, 12345) == 0 && chmod(planted.c_str(), 0775) == 0);
+    CHECK(kp::desk::setup_command(planted, "status").empty());
+  }
   // A program that only root can have put there is started as it is
   const std::vector<std::string> file = kp::desk::setup_command("/usr/bin/env", "status");
   SAME(file.size(), 2u);
