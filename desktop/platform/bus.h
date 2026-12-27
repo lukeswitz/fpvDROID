@@ -6,7 +6,7 @@
 
 namespace kp::desk {
 
-// Fills in access and driver of the adapters just listed, without opening one. (bus.cpp has macOS's: none is refused.)
+// Fills in access and driver of the adapters just listed, without opening one.
 void find_access(std::vector<Adapter> &adapters);
 
 }  // namespace kp::desk

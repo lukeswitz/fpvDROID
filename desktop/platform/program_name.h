@@ -1,12 +1,12 @@
-// fpvDROID desktop, Windows and Linux: what a running program is called in a sentence for the user. By its file alone:
+// fpvDROID desktop: what a running program is called in a sentence for the user. By its file alone:
 // never a path, a window's title, a command line or a user.
 #pragma once
 #include <string>
 
 namespace kp::desk {
 
-// The name its maker gives it ("Google Chrome"; Linux knows none), else its file's ("PlayRX"). "": it may not be looked
-// into, or is gone, or neither can_be_read(). pid: Windows' DWORD, Linux' pid_t.
+// The name its maker gives it ("Google Chrome"; Linux knows none, macOS an app's), else its file's ("PlayRX"). "": it may not be looked
+// into, or is gone, or neither can_be_read(). pid: Windows' DWORD, the others' pid_t.
 std::string program_name(unsigned long pid);
 
 // Whether the menu can show a name (UTF-8): its font, Inter, has the Latin, Greek and Cyrillic letters. In place of Chinese

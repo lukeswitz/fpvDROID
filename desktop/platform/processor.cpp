@@ -58,9 +58,6 @@ ProcessorShares between(const ProcessorLook &before, const ProcessorLook &now, u
   return s;
 }
 
-#if defined(__APPLE__)
-ProcessorUse processor_use(bool) { return {}; }  // (a Mac tells of the user's own programs alone: nobody has tried it)
-#else
 ProcessorUse processor_use(bool answer) {
   static std::mutex m;
   static ProcessorLook from, seen;                  // the look that this answer begins with, and all that was seen since
@@ -84,6 +81,5 @@ ProcessorUse processor_use(bool answer) {
   names = std::move(now);
   return s.use;
 }
-#endif
 
 }  // namespace kp::desk

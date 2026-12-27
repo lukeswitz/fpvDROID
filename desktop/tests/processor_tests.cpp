@@ -129,10 +129,6 @@ void work(double seconds) {
 }
 
 void the_system_s_own_look(const char *self) {
-#if defined(__APPLE__)
-  (void)self;
-  CHECK(processor_use(true).programs.empty());
-#else
 #if defined(_WIN32)
   const std::string again = "\"\"" + std::string(self) + "\" --work\"";  // (cmd takes the outer quotes off)
 #else
@@ -175,7 +171,6 @@ void the_system_s_own_look(const char *self) {
   }
   std::printf("  the processor: %.0f%% busy, the busiest other program %.0f%% of it\n", u.whole * 100,
               u.programs.empty() ? 0 : u.programs[0].share * 100);
-#endif
 }
 }  // namespace
 
