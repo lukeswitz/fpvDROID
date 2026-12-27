@@ -1,4 +1,5 @@
 // Linux: whether the adapters can be opened, and the set-up script run by root (linux/fpvdroid-setup-adapter).
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/vfs.h>
 #include <unistd.h>
@@ -132,11 +133,19 @@ std::vector<std::string> setup_command(const std::string &script, const std::str
   if (roots_own(real)) return {real, verb};
   // Handed over as a text, no other program of the user's can put something else in its place while the password is
   // asked for
-  std::ifstream f(real);
-  std::stringstream text;
-  text << f.rdbuf();
-  if (text.str().empty()) return {};
-  return {"/bin/sh", "-c", text.str(), "fpvdroid-setup-adapter", verb};
+  const int f = open(real.c_str(), O_RDONLY | O_CLOEXEC);
+  if (f < 0) return {};
+  struct stat st;
+  const bool own = fstat(f, &st) == 0 && (st.st_uid == 0 || st.st_uid == geteuid()) && !(st.st_mode & S_IWOTH) &&
+                   (!(st.st_mode & S_IWGRP) || st.st_gid == getegid());
+  std::string text;
+  char part[4096];
+  ssize_t n = own ? 1 : -1;
+  while (n > 0)
+    if ((n = read(f, part, sizeof part)) > 0) text.append(part, static_cast<size_t>(n));
+  close(f);
+  if (n < 0 || text.empty()) return {};
+  return {"/bin/sh", "-c", text, "fpvdroid-setup-adapter", verb};
 }
 
 std::string setup_outcome(const ChildRun &r) {
