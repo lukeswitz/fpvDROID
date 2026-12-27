@@ -49,7 +49,7 @@ void clear_leftovers(const std::string &folder);
 // An MP4's length in seconds, from its header (moov, mvhd). 0: it has none, or none that says.
 double mp4_seconds(const std::filesystem::path &p);
 
-// A clip written in fragments, which is readable whenever the writing ends (Windows' and ffmpeg's), turned where it lies
+// A clip written in fragments, which is readable whenever the writing ends (every system's), turned where it lies
 // into the ordinary MP4 that every player and editor opens and seeks: the index of all its pictures is added behind
 // them, with nothing copied, and a last fragment that is cut short is dropped. Whenever this is ended itself the file
 // is readable, and the next call finishes it. An ordinary MP4 is left as it is. The clip's length in seconds; 0: there

@@ -5,6 +5,7 @@
 #else
 #include <fcntl.h>
 #include <signal.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <unistd.h>
 #endif
@@ -41,6 +42,9 @@ public:
     if (change && (_busy = being_written(p))) return;
 #endif
     _fd = ::open(p.c_str(), (change ? O_RDWR : O_RDONLY) | O_CLOEXEC);
+#ifdef __APPLE__
+    if (change && ok() && (_busy = ::flock(_fd, LOCK_EX | LOCK_NB) != 0 && errno == EWOULDBLOCK)) return;
+#endif
     struct stat s;
     if (ok() && ::fstat(_fd, &s) == 0) _size = static_cast<uint64_t>(s.st_size);
     else _failed = true;
@@ -121,6 +125,8 @@ public:
   bool on_disk() {
 #ifdef _WIN32
     return FlushFileBuffers(_h) != 0;
+#elif defined(__APPLE__)
+    return ::fcntl(_fd, F_FULLFSYNC) == 0 || ::fsync(_fd) == 0;
 #else
     return ::fsync(_fd) == 0;
 #endif

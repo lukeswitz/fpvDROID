@@ -37,6 +37,15 @@
 #include <sys/resource.h>
 #include <unistd.h>
 #endif
+#ifdef __APPLE__
+#include <crt_externs.h>
+#include <fcntl.h>
+#include <mach-o/dyld.h>
+#include <spawn.h>
+#include <sys/wait.h>
+
+#include <csignal>
+#endif
 
 #include "record/clip_file.h"
 #include "record/clip_picture.h"
@@ -672,7 +681,13 @@ void a_clip_that_cannot_be_read_just_now() {
     CHECK(f.files() == std::vector<std::string>{name} && mp4_seconds(whole) == 5, "%s, and then not: %.3f s", why,
           mp4_seconds(whole));
   };
-#ifndef __APPLE__  // (where no clip is in fragments, and a file does not say it)
+#ifdef __APPLE__
+  stays("another fpvDROID is writing it", [&]() -> std::function<void()> {
+    const int other = ::open(part.c_str(), O_RDWR | O_EXLOCK | O_CLOEXEC);
+    CHECK(other >= 0, "the test's own lock");
+    return [other] { ::close(other); };
+  });
+#else
   stays("another program is writing it", [&]() -> std::function<void()> {
     const auto other = std::make_shared<std::fstream>(part, std::ios::in | std::ios::out | std::ios::binary);
     return [other] { other->close(); };
@@ -1450,7 +1465,7 @@ void fragments_with_b_frames() {
   beyond_4_gb(f, written, all);
 }
 
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
 // This program again, as an app that records `pictures` of a clip and is then ended as the Task Manager ends one.
 int a_child_that_is_ended(const std::string &folder, bool hardware, int pictures) {
   auto rec = make_recorder([hardware](bool h) { return h == hardware ? make_encoder(h) : nullptr; });
@@ -1461,9 +1476,14 @@ int a_child_that_is_ended(const std::string &folder, bool hardware, int pictures
     if (!dec.give_until_kept(i, 1000 + i / dec.hz)) return 2;
     sleep_ms(4);
   }
+#ifdef _WIN32
   TerminateProcess(GetCurrentProcess(), 3);
+#else
+  kill(getpid(), SIGKILL);
+#endif
   return 2;
 }
+#ifdef _WIN32
 bool run_child(const Folder &f, bool hardware, int pictures) {
   wchar_t exe[1024]{};
   GetModuleFileNameW(nullptr, exe, 1023);
@@ -1480,6 +1500,23 @@ bool run_child(const Folder &f, bool hardware, int pictures) {
   CloseHandle(child.hProcess), CloseHandle(child.hThread);
   return ended && code == 3;
 }
+#else
+bool run_child(const Folder &f, bool hardware, int pictures) {
+  char exe[4096]{};
+  uint32_t room = sizeof exe;
+  if (_NSGetExecutablePath(exe, &room) != 0) return false;
+  std::string words[] = {exe, "child", f.str(), hardware ? "1" : "0", std::to_string(pictures)};
+  char *argv[] = {words[0].data(), words[1].data(), words[2].data(), words[3].data(), words[4].data(), nullptr};
+  pid_t child = 0;
+  if (posix_spawn(&child, exe, nullptr, nullptr, argv, *_NSGetEnviron()) != 0) return false;
+  int status = 0;
+  for (int waited = 0; waitpid(child, &status, WNOHANG) == 0; waited++) {
+    if (waited == 1200) kill(child, SIGTERM);
+    sleep_ms(100);
+  }
+  return WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL;
+}
+#endif
 
 // The app ended in the middle of a clip (a crash, the Task Manager, a power cut): what was on the disk is a clip that
 // plays as it lies there, and at the app's next start it is an ordinary MP4 under its name.
@@ -1546,6 +1583,43 @@ void an_encoder_that_fails_part_way(bool hardware) {
         pictures, fails_at);
   an_ordinary_mp4(path_of(clips[0].path), pictures, clips[0].seconds, who);
   std::printf("%-30s %zu of %d pictures, %.2f s\n", who.c_str(), pictures, fails_at, clips[0].seconds);
+}
+#endif
+
+#ifdef __APPLE__
+void a_file_that_cannot_grow() {
+  Folder f("no room");
+  rlimit was{};
+  getrlimit(RLIMIT_FSIZE, &was);
+  const auto handler = std::signal(SIGXFSZ, SIG_IGN);
+  auto rec = make_recorder([](bool h) { return h ? make_encoder(true) : nullptr; });
+  if (rec->encoder().empty()) return;
+  Done d;
+  rec->start(spec_of(VideoStd::Hdz540p60, f), d.tell());
+  Decoder dec(VideoStd::Hdz540p60, *rec);
+  const int most = 900;
+  int given = 0;
+  for (; given < most && rec->making(); given++) {
+    if (given == 150) {
+      uintmax_t size = 0;
+      for (const std::string &name : f.files()) size += fs::file_size(f.p / path_of(name));
+      const rlimit less{size + 1000, was.rlim_max};
+      CHECK(size > 0 && setrlimit(RLIMIT_FSIZE, &less) == 0, "%ju bytes after two seconds", size);
+    }
+    if (!dec.give_until_kept(given, 1000 + given / dec.hz)) break;
+    sleep_ms(4);
+  }
+  rec->stop();
+  CHECK(d.wait() && given < most && d.ok && d.words.starts_with("DVR: Cannot submit picture to encoder. Saved fpvDROID "),
+        "after %d pictures: %s", given, d.words.c_str());
+  setrlimit(RLIMIT_FSIZE, &was);
+  std::signal(SIGXFSZ, handler);
+  const auto files = f.files();
+  CHECK(files.size() == 1, "%zu files", files.size());
+  if (files.size() != 1) return;
+  const size_t pictures = lines_in(packets_of(f.p / path_of(files[0])));
+  CHECK(pictures >= 60 && pictures <= 150, "%zu pictures", pictures);
+  std::printf("%-30s %zu pictures\n", "a file that cannot grow", pictures);
 }
 #endif
 
@@ -1620,7 +1694,7 @@ int main(int argc, char **argv) {
 #ifdef _WIN32
   timeBeginPeriod(1);
 #endif
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
   if (argc > 4 && std::string(argv[1]) == "child")
     return a_child_that_is_ended(argv[2], std::atoi(argv[3]), std::atoi(argv[4]));
 #endif
@@ -1675,12 +1749,15 @@ int main(int argc, char **argv) {
       Folder f("clips");
       a_clip_that_plays(*rec, c, f);
     }
-#ifdef _WIN32
+#if defined(_WIN32) || defined(__APPLE__)
     a_clip_whose_app_was_ended(hardware, !any_long);
     any_long = true;
     an_encoder_that_fails_part_way(hardware);
 #endif
   }
+#ifdef __APPLE__
+  a_file_that_cannot_grow();
+#endif
   if (any) {
     Folder f("rate");
     at_the_true_rate(make_encoder, VideoStd::Hdz720p60, false, 3, f);
