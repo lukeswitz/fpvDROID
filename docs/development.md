@@ -2053,7 +2053,7 @@ Everything comes from `shell.nix`:
 
 ```sh
 git clone https://github.com/Auburn/fpvDROID && cd fpvDROID
-git submodule update --init third_party/libusb third_party/wifi-sdr
+git submodule update --init third_party/libusb third_party/libusb-android third_party/wifi-sdr
 git -C third_party/wifi-sdr submodule update --init external/devourer
 nix-shell
 scripts/build-desktop.sh      # build/desktop/kp_replay, kp_live, kp_sim, kp_gen (+ kp_render with EGL / GLES 3)

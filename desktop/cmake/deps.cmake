@@ -10,7 +10,7 @@ FetchContent_Declare(sdl3  # zlib
 FetchContent_Declare(imgui  # MIT
   URL https://github.com/ocornut/imgui/archive/refs/tags/v1.93.1.tar.gz
   URL_HASH SHA256=ab054563b427b32d3096a1bd975813d355aaabecfeb537f13cfda9d1dedfe2af)
-# LGPL-2.1-or-later. Not third_party/libusb (1.0.29), which is what the phones run: 1.0.30 brings RAW_IO to WinUSB,
+# LGPL-2.1-or-later. Not third_party/libusb (1.0.29), which is what the web version has: 1.0.30 brings RAW_IO to WinUSB,
 # without which 40 MS/s does not hold there, and hotplug on Windows.
 FetchContent_Declare(libusb
   URL https://github.com/libusb/libusb/releases/download/v1.0.30/libusb-1.0.30.tar.bz2

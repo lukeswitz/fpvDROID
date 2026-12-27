@@ -1,10 +1,16 @@
-# libusb as a static library, usb-1.0-static, from the sources in KP_LIBUSB: third_party/libusb (v1.0.29) for Android and
-# Windows, a later one for the desktop app on every system (desktop/cmake/deps.cmake). Where there is that target, devourer
-# links it (patches/devourer-0001-playrx-usb.patch) and looks for no other.
-if(NOT KP_LIBUSB)
+# libusb as a static library, usb-1.0-static, from the sources in KP_LIBUSB: third_party/libusb-android (v1.0.30) for
+# Android, third_party/libusb (v1.0.29) for the tools here (kp_live and the rest) where they need one, v1.0.30 for the
+# desktop app on every system (desktop/cmake/deps.cmake). Where there is that target, devourer links it
+# (patches/devourer-0001-playrx-usb.patch) and looks for no other.
+if(NOT KP_LIBUSB AND ANDROID)
+  set(KP_LIBUSB ${FPVDROID_ROOT}/third_party/libusb-android)
+elseif(NOT KP_LIBUSB)
   set(KP_LIBUSB ${FPVDROID_ROOT}/third_party/libusb)
 endif()
 set(_lu ${KP_LIBUSB})
+if(ANDROID AND NOT EXISTS ${_lu}/libusb/core.c)
+  message(FATAL_ERROR "No libusb in ${_lu}. Run: git submodule update --init third_party/libusb-android")
+endif()
 if(WIN32)
   set(_lu_config ${_lu}/msvc)
   set(_lu_os windows_common windows_usbdk windows_winusb events_windows threads_windows)

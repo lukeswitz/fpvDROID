@@ -286,7 +286,7 @@ Each folder in it is a library:
 
 The words are Android's `strings.xml`, with `desktop/res/strings.xml` over it for what a computer says otherwise. The main
 thread has the window and the menu and never waits for the radio, for Windows holds it whenever a window is dragged. libusb
-is 1.0.30 here (the phones' is 1.0.29), because on Windows the adapter's full rate needs its raw I/O
+is 1.0.30 here (the web version's is 1.0.29), because on Windows the adapter's full rate needs its raw I/O
 ([patches](../patches/README.md)). On Windows its thread that all from the adapter comes through runs ahead of the others
 (`platform/usb_thread.h`): at normal priority a busy PC held up the video and the start of the radio.
 
