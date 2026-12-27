@@ -175,7 +175,7 @@ class UpdateScenariosTest : MenuScenarioSteps() {
     @Test
     fun itGoesWithTheMenu() {
         val up = checkNotNull(startWith("v$newer"))
-        controller.newIntent(Intent().putExtra("menu", false))   // as adb closes it: a finger cannot reach it
+        controller.newIntent(debugIntent().putExtra("menu", false))   // as adb closes it: a finger cannot reach it
         settle()
         assertFalse(menuShowing)
         assertFalse(up.isShowing)

@@ -2167,9 +2167,10 @@ scripts/phone.sh run        # normal start
 scripts/phone.sh logs NAME  # pull fpvdroid.log + logcat
 ```
 
-Without an adapter, `adb shell am start -n com.fpvdroid.app/.MainActivity --ez testcard true` puts a moving test
-picture where the video would be (`false` takes it away): enough to try the view settings, or to line up
-goggles before there is anything to watch.
+Without an adapter, `adb shell am start -n com.fpvdroid.app/.Debug --ez testcard true` puts a moving test picture
+where the video would be (`false` takes it away): enough to try the view settings, or to line up goggles before there
+is anything to watch. All the switches below go to `.Debug` as well: only adb may start the app by that name, and by
+its ordinary one, `.MainActivity`, which every app may, they do nothing.
 
 While a channel is watched `fpvdroid.log` has the radio's status every five seconds (`status: watch ...`, or
 `status: HDZero ...`), and beside it the phone's own state. That line is also written once when the app starts, and

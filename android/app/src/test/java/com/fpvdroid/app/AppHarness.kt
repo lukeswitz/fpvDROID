@@ -142,6 +142,8 @@ abstract class AppHarness {
     }
 
     // ------------------------------------------------------------------------------------------ the app
+    fun debugIntent(): Intent = Intent().setClassName(app, MainActivity.DEBUG_ENTRY)
+
     /**
      * Create, start and resume the activity. The fake holds the worker's first engine call until the activity is
      * resumed, as on a device (where onCreate, onStart and onResume run in one main-thread message, so nothing the

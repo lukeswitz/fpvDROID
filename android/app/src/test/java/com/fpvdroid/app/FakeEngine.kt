@@ -487,6 +487,7 @@ class FakeEngine : Engine, Recorder {
     @Volatile var latencyJson = "{}"
     override fun latency(): String = latencyJson
     @Synchronized override fun testCard(on: Boolean) = rec("testCard", on)
+    @Synchronized override fun setDebugEnv(key: String, value: String) = rec("setDebugEnv", key, value)
     @Synchronized override fun log(msg: String) = rec("log", msg)
     @Synchronized override fun holdPicture(ms: Int) = rec("holdPicture", ms)
 
