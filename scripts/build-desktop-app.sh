@@ -66,6 +66,8 @@ build() {
   if [ $SYSTEM = macos ]; then
     # (twice the compiling. While working on it: CMAKE_ARGS=-DCMAKE_OSX_ARCHITECTURES=arm64)
     args+=("-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64" -DCMAKE_OSX_DEPLOYMENT_TARGET=13.0)
+    args+=(-DCMAKE_C_FLAGS=-gline-tables-only -DCMAKE_CXX_FLAGS=-gline-tables-only)
+    args+=(-DCMAKE_OBJC_FLAGS=-gline-tables-only -DCMAKE_OBJCXX_FLAGS=-gline-tables-only)
   elif [ $SYSTEM = windows ]; then
     # (by its whole path: with the name alone, a `cmake --build` by hand in a shell that has no clang on its path spoils
     # the folder, and from then on nothing in it links: "undefined symbol: itoa")
@@ -212,6 +214,7 @@ package_macos() {
   starts "$BUILD/fpvdroid"
   archs=$(lipo -archs "$BUILD/fpvdroid")
   [[ " $archs " == *" arm64 "* && " $archs " == *" x86_64 "* ]] || lacking "fpvdroid is for $archs alone, not universal"
+  dsymutil "$BUILD/fpvdroid" -o "$SYMBOLS/fpvdroid.dSYM"
   bash "$ROOT/desktop/mac/bundle.sh" "$BUILD" "$VERSION" "$BUILD/stage"
   mv "$BUILD/stage/fpvDROID-$VERSION.dmg" "$OUT/$NAME.dmg"
 }

@@ -1,7 +1,7 @@
 # What neither the app's build (android.yml) nor the decoders' (decoders.yml) compiles, on every pull request and push to
-# main: the decoders, the radio, the tools and the tests on Windows; the same less the adapter's own part on a Mac; and
-# the adapter's programs kept assembled for Windows (patches/firmware) held against their sources. The APK does not wait
-# for any of it: its workflow is one of its own.
+# main: the decoders, the radio, the tools and the tests on Windows and on a Mac; and the adapter's programs kept
+# assembled for both (patches/firmware) held against their sources. The APK does not wait for any of it: its workflow is
+# one of its own.
 name: desktop
 
 on:
@@ -61,11 +61,14 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Submodule  # (for the IQ capture's packing alone, a header of wifi-sdr's)
-        run: git submodule update --init third_party/wifi-sdr
+      # devourer only: its own submodules are vendor driver trees the build does not use
+      - name: Submodules
+        run: |
+          git submodule update --init third_party/libusb third_party/wifi-sdr
+          git -C third_party/wifi-sdr submodule update --init external/devourer
       - name: Build
         run: |
-          cmake -S native -B build -DFPVDROID_RADIO=OFF
+          cmake -S native -B build
           cmake --build build -j "$(sysctl -n hw.ncpu)"
       # (without those that go by the clock, as on Windows)
       - name: Test

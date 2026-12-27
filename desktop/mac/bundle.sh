@@ -5,7 +5,8 @@
 #
 # Signed with FPVDROID_SIGN ("Developer ID Application: ..."); without it ad hoc, which runs on this Mac, and on another
 # one only after Privacy & Security > Open Anyway. With FPVDROID_NOTARY as well (the name of a keychain profile, made
-# once with "xcrun notarytool store-credentials") the .dmg is notarised by Apple, and opens like any other.
+# once with "xcrun notarytool store-credentials") the .dmg is notarised by Apple, and opens like any other. FPVDROID_KEYCHAIN:
+# the keychain with that profile in it, where it is not the usual one.
 #
 # No entitlements, on purpose: the app is not in Apple's sandbox, and outside of it USB needs none; the hardened runtime
 # that notarising asks for keeps nothing from it either (no code is made at run time in the process: Metal's shader
@@ -35,6 +36,7 @@ fi
 rm -rf "$app" "$dmg"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$program" "$app/Contents/MacOS/fpvdroid"
+strip -S "$app/Contents/MacOS/fpvdroid"
 python3 "$here/icon.py" "$app/Contents/Resources/fpvDROID.icns"
 cmake --install "$build" --component app --prefix "$app/Contents/Resources"  # the licences: cmake/install.cmake
 # the oldest macOS it runs on is what it was compiled for (CMAKE_OSX_DEPLOYMENT_TARGET)
@@ -64,7 +66,8 @@ done
 if [ -n "${FPVDROID_SIGN:-}" ]; then
   codesign --timestamp --sign "$FPVDROID_SIGN" "$dmg"
   if [ -n "${FPVDROID_NOTARY:-}" ]; then
-    xcrun notarytool submit "$dmg" --keychain-profile "$FPVDROID_NOTARY" --wait
+    xcrun notarytool submit "$dmg" --keychain-profile "$FPVDROID_NOTARY" ${FPVDROID_KEYCHAIN:+--keychain "$FPVDROID_KEYCHAIN"} \
+      --wait
     xcrun stapler staple "$dmg"  # (fails where Apple has refused it: "notarytool log" says why)
     spctl --assess --type open --context context:primary-signature --verbose "$dmg"
   fi
